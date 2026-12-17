@@ -1,0 +1,99 @@
+# Buzzword Bingo
+
+Mobile-first buzzword bingo for meetings. Cloudflare Workers + Hono + D1, server-rendered HTML with a
+little vanilla TypeScript. Runs on the Workers Free plan.
+
+## Requirements
+
+- Node.js **22.19 or newer** (the Vitest Workers plugin needs it; `wrangler` alone works on 22.12+).
+- A Cloudflare account (only for deploying).
+
+```sh
+npm install
+```
+
+## Local development
+
+1. Create `.dev.vars` (gitignored) with two secrets:
+
+   ```
+   ADMIN_TOKEN=some-long-random-string
+   SESSION_SECRET=another-long-random-string
+   ```
+
+2. Create the local database and seed the word pool:
+
+   ```sh
+   npm run db:migrate:local
+   npm run db:seed:local
+   ```
+
+3. Start the dev server (it also bundles the client scripts):
+
+   ```sh
+   npm run dev
+   ```
+
+   Open http://localhost:8787. The admin page is http://localhost:8787/admin (not linked anywhere).
+
+## Tests
+
+```sh
+npm test          # unit + integration tests (runs inside workerd with a real local D1)
+npm run typecheck
+```
+
+Covered: seeded card generation, bingo detection on all 12 lines, expiry, join-code rate limiting
+and lockout, authorisation on every mutation, CSRF, and an `EXPLAIN QUERY PLAN` check that every
+query in `src/db.ts` is index-backed.
+
+## Deploying to *.workers.dev
+
+You log in yourself; nothing here deploys automatically.
+
+```sh
+npx wrangler login
+npx wrangler d1 create buzzbingo
+```
+
+Copy the printed `database_id` into `wrangler.jsonc` (replacing the zeros), then:
+
+```sh
+npm run db:migrate:remote
+npm run db:seed:remote
+npx wrangler secret put ADMIN_TOKEN      # paste a long random string
+npx wrangler secret put SESSION_SECRET   # paste another long random string
+npm run deploy
+```
+
+Wrangler prints the `https://buzzbingo.<your-subdomain>.workers.dev` URL. The daily cron trigger
+(purging gamedays older than 30 days) is deployed with it.
+
+Changing `ADMIN_TOKEN` signs out the admin. Changing `SESSION_SECRET` invalidates
+half-finished joins (code entered, no nickname yet); players and hosts are unaffected.
+
+## Editing the word pool
+
+- `seed/words.sql` holds the starting words. Re-running the seed only adds missing words
+  (`INSERT OR IGNORE`). `text_norm` must be the lowercased, whitespace-collapsed text.
+- Players can suggest words during an active gameday; they arrive as *pending* in `/admin`.
+- Only approved words reach **new** gamedays: each gameday keeps a snapshot taken at creation.
+- A gameday can only be created with at least 24 approved words.
+
+## How it works (short)
+
+| Concern | Approach |
+|---|---|
+| Expiry | `ends_at = created_at + 24h`; every mutation's SQL includes `ended_at IS NULL AND ends_at > now`. No cron needed for correctness. |
+| Tokens | 128-bit random, httpOnly/Secure/SameSite=Lax cookies scoped to `/g/<id>`; only SHA-256 hashes stored. |
+| Join | Code → short-lived HMAC-signed cookie → nickname. Resume link token lives in the URL `#fragment`. |
+| Rate limits | D1 sliding window (`rate_events`): wrong codes 5/10 min/IP/gameday, creation 10/h/IP, suggestions 5/10 min/player, admin login 10/10 min/IP. Code entry locks after 100 wrong attempts; regenerating the code unlocks. IPs are stored only as salted hashes. |
+| Marks | 25-bit mask on the player row, updated with an optimistic-lock `UPDATE`; every mark/unmark is logged in `events` with a timestamp (also the feed). |
+| Bingo | Detected server-side on each tap; the first bingo time is kept (undo does not revoke it). |
+| Polling | Every 30 s while the tab is visible, backing off to 2 min after 10 idle minutes and 5 min after an hour; stops when the game is over. Unchanged version → `304` after a single-row read. |
+
+### Free-plan budget (estimate)
+
+30 players, 2-hour meeting, all tabs visible: about 8k requests, 255k rows read, 3k rows written
+(8%, 5% and 3% of the daily free limits). A full 24 h with tabs left open is about 15k requests
+thanks to the polling back-off. Static assets don't count as Worker requests.

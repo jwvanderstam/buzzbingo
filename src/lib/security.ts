@@ -23,11 +23,16 @@ export const securityHeaders: MiddlewareHandler = async (c, next) => {
   if (!h.has("Cache-Control")) h.set("Cache-Control", "no-store");
 };
 
-/** CSRF: every non-GET request must carry an Origin header equal to our own origin. */
+/**
+ * CSRF: non-GET requests must come from our own origin. Browsers send `Origin: null` on form
+ * posts when Referrer-Policy is no-referrer, so `Sec-Fetch-Site: same-origin` is accepted too.
+ */
 export const sameOrigin: MiddlewareHandler = async (c, next) => {
   if (c.req.method !== "GET" && c.req.method !== "HEAD") {
     const origin = c.req.header("origin");
-    if (!origin || origin !== new URL(c.req.url).origin) return c.text("Forbidden", 403);
+    const fetchSite = c.req.header("sec-fetch-site");
+    const ok = origin === new URL(c.req.url).origin || ((!origin || origin === "null") && fetchSite === "same-origin");
+    if (!ok) return c.text("Forbidden", 403);
   }
   await next();
 };

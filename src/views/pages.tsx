@@ -30,7 +30,7 @@ export function HostPage(props: {
   players: { id: string; nickname: string; removed: boolean }[];
 }) {
   return (
-    <Page title="Host" script="host">
+    <Page title="Host" script="forms">
       <h1>Your gameday</h1>
       {!props.active && <p class="notice">This gameday has ended. Results stay viewable.</p>}
       <section class="share">
@@ -151,7 +151,7 @@ export function NicknamePage(props: { gid: string; error?: string; value?: strin
 
 export function WelcomePage(props: { gid: string; nickname: string; resumeUrl: string }) {
   return (
-    <Page title="You're in" script="host">
+    <Page title="You're in" script="forms">
       <h1>You're in, {props.nickname}!</h1>
       <p>
         Save this personal link. If this browser forgets you, it is the only way back to your card. Don't share it: anyone with it can
@@ -272,6 +272,7 @@ export function PlayPage(props: { state: PlayState; card: string[]; active: bool
         <div id="celebrate" class="celebrate" hidden>
           <p class="burst">BINGO!</p>
         </div>
+        <div id="toast" class="toast" role="status" hidden></div>
         <div id="live" class="sr-only" aria-live="assertive"></div>
       </div>
     </Layout>
@@ -303,7 +304,7 @@ export function AdminWordsPage(props: {
 }) {
   const tabs = ["pending", "approved", "rejected"] as const;
   return (
-    <Page title="Admin" script="admin">
+    <Page title="Admin" script="forms">
       <h1>Word pool</h1>
       <nav class="admin-tabs">
         {tabs.map((t) => (

@@ -87,6 +87,9 @@ describe("authorisation", () => {
     const a = await join(gid, code, "Ann");
     expect((await a.req(`/g/${gid}/api/mark`, { json: { cell: 0, marked: true }, noOrigin: true })).status).toBe(403);
     expect((await a.req(`/g/${gid}/api/mark`, { json: { cell: 0, marked: true }, headers: { origin: "https://evil.test" } })).status).toBe(403);
+    const nullOrigin = (site: string) => a.req(`/g/${gid}/api/mark`, { json: { cell: 0, marked: true }, headers: { origin: "null", "sec-fetch-site": site } });
+    expect((await nullOrigin("cross-site")).status).toBe(403);
+    expect((await nullOrigin("same-origin")).status).toBe(200);
   });
 
   it("sets security headers", async () => {
@@ -94,6 +97,7 @@ describe("authorisation", () => {
     expect(res.headers.get("content-security-policy")).toContain("script-src 'self'");
     expect(res.headers.get("x-frame-options")).toBe("DENY");
     expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(await res.text()).toMatch(/^<!DOCTYPE html>/);
   });
 
   it("escapes user content in HTML", async () => {
