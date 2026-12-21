@@ -9,7 +9,7 @@ export function Layout(props: { title: string; bodyClass?: string; script?: stri
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <meta name="theme-color" content="#1e3a8a" />
+        <meta name="theme-color" content="#14100a" />
         <title>{props.title}</title>
         <link rel="stylesheet" href="/css/app.css" />
         {props.script && <script type="module" src={`/js/${props.script}.js`} />}
@@ -26,7 +26,8 @@ export function Page(props: { title: string; script?: string; children: Child })
     <Layout title={`${props.title} · Buzzword Bingo`} bodyClass="page" script={props.script}>
       <main class="sheet">
         <p class="brand">
-          <a href="/">Buzzword Bingo</a>
+          <img class="mascot" src="/img/mascot.svg" alt="" width="42" height="48" />
+          <a href="/">Tremendous Buzzword Bingo</a>
         </p>
         {props.children}
       </main>

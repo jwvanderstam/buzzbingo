@@ -130,8 +130,9 @@ function celebrate() {
   navigator.vibrate?.([80, 60, 160]);
   const box = $("celebrate");
   box.hidden = false;
-  const colours = ["#f59e0b", "#ef4444", "#10b981", "#3b82f6", "#a855f7"];
-  for (let i = 0; i < 40; i++) {
+  // Gold leaf and dollar-green bills. Lots of them. The most confetti.
+  const colours = ["#f9e27d", "#e2b33c", "#fff4b8", "#b8862b", "#2f7d32"];
+  for (let i = 0; i < 70; i++) {
     const c = document.createElement("i");
     c.className = "confetti";
     c.style.left = `${Math.random() * 100}%`;
