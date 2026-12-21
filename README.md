@@ -63,7 +63,8 @@ Actions):
 | `SESSION_SECRET` | Another long random string |
 
 The deploy job creates the `buzzbingo` D1 database (in Western Europe) if it does not exist, applies
-migrations, re-runs the idempotent seed, uploads the two Worker secrets and deploys. Without the
+migrations, seeds the word pool only while it is empty (so deleted words stay deleted), uploads
+whichever of the two Worker secrets are set in GitHub, and deploys. Without the
 Cloudflare secrets the job is skipped and CI stays green.
 
 ### By hand

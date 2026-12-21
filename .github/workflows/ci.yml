@@ -74,9 +74,12 @@ jobs:
       - name: Apply migrations
         if: steps.gate.outputs.enabled == 'true'
         run: npx wrangler d1 migrations apply buzzbingo --remote
-      - name: Seed word pool (INSERT OR IGNORE, safe to repeat)
+      # Seed only an empty pool: re-seeding later would bring back words an admin deleted.
+      - name: Seed word pool on first deploy
         if: steps.gate.outputs.enabled == 'true'
-        run: npm run db:seed:remote
+        run: |
+          n=$(npx wrangler d1 execute buzzbingo --remote --json --command "SELECT COUNT(*) AS n FROM words" | jq -r '.[0].results[0].n')
+          if [ "$n" = "0" ]; then npm run db:seed:remote; else echo "Word pool has $n words; not seeding."; fi
       - name: Deploy Worker
         id: deploy
         if: steps.gate.outputs.enabled == 'true'
@@ -86,10 +89,10 @@ jobs:
         run: |
           set -o pipefail
           args=()
-          # Upload Worker secrets only when they are set in GitHub; otherwise keep the ones already on Cloudflare.
-          if [ -n "$ADMIN_TOKEN" ] && [ -n "$SESSION_SECRET" ]; then
-            secrets_file="$RUNNER_TEMP/secrets.json"
-            jq -n '{ADMIN_TOKEN: env.ADMIN_TOKEN, SESSION_SECRET: env.SESSION_SECRET}' > "$secrets_file"
+          # Upload each Worker secret that is set in GitHub; unset ones keep their value on Cloudflare.
+          secrets_file="$RUNNER_TEMP/secrets.json"
+          jq -n '{ADMIN_TOKEN: env.ADMIN_TOKEN, SESSION_SECRET: env.SESSION_SECRET} | with_entries(select(.value != null and .value != ""))' > "$secrets_file"
+          if [ "$(jq length "$secrets_file")" -gt 0 ]; then
             args+=(--secrets-file "$secrets_file")
           fi
           npx wrangler deploy "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/deploy.log"
