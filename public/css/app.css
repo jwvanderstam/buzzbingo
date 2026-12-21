@@ -304,8 +304,9 @@ summary { color: var(--brand); }
 .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #5a420c; }
 .btn:disabled { filter: grayscale(0.7); opacity: 0.6; }
 .btn-big { font-family: var(--lux); font-size: 1.4rem; padding: 1.05rem; }
-.btn-danger { background: linear-gradient(135deg, #5c0810, #c1121f 45%, #ff6b6b 55%, #9b111e); color: #fff4b8; border-color: #3a0508; text-shadow: none; box-shadow: 0 4px 0 #3a0508; }
+.btn-danger { background: linear-gradient(135deg, #4a060c, #8f0d18 45%, #a8141f 55%, #6e0a13); color: #fff4b8; border-color: #3a0508; text-shadow: none; box-shadow: 0 4px 0 #3a0508; }
 .btn-small { box-shadow: 0 2px 0 #5a420c; }
+.btn-danger::after { content: none; }
 @keyframes shine { 0%, 60% { left: -60%; } 100% { left: 130%; } }
 
 .code { font-family: var(--lux); }
@@ -376,5 +377,5 @@ body.screen { --s-bg: #0c0a07; --s-panel: rgba(20, 16, 10, 0.85); --s-ink: #fbf3
 .cell.free::after { content: none; }
 .code-label { color: var(--brand); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.85rem; }
 .screen-join .mascot { width: auto; height: min(13vh, 9vw); }
-.screen-qr { width: min(22vw, 34vh); }
+@media (min-width: 901px) { .screen-qr { width: min(22vw, 34vh); } }
 .screen-join .screen-code { font-size: clamp(2.6rem, 5.5vw, 7rem); }
