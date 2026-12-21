@@ -97,3 +97,7 @@ half-finished joins (code entered, no nickname yet); players and hosts are unaff
 30 players, 2-hour meeting, all tabs visible: about 8k requests, 255k rows read, 3k rows written
 (8%, 5% and 3% of the daily free limits). A full 24 h with tabs left open is about 15k requests
 thanks to the polling back-off. Static assets don't count as Worker requests.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
