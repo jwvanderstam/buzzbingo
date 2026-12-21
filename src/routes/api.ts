@@ -1,6 +1,6 @@
 import { Hono } from "hono";
-import { currentPlayer, type Ctx } from "../auth";
-import { Q } from "../db";
+import { currentPlayer, type Ctx, isHost } from "../auth";
+import { getGameday, Q } from "../db";
 import type { Env } from "../env";
 import { boardState, GameError, setMark } from "../game";
 import { isActive } from "../lib/clock";
@@ -50,6 +50,30 @@ api.get(`${G}/state`, async (c) => {
       bingoAt: me.first_bingo_at,
       bingoLine: me.first_bingo_line,
     },
+    ...board,
+  });
+});
+
+/**
+ * Host screen poll: same 304 contract as /state, plus the join code and lock state. Wrong codes
+ * don't bump the gameday version, so the lock state is part of this endpoint's version string.
+ */
+api.get(`${G}/host`, async (c) => {
+  const g = await getGameday(c.env.DB, c.req.param("gid")!);
+  if (!g) return c.json({ error: "Gameday not found." }, 404);
+  if (!(await isHost(c, g))) return c.json({ error: "Host only." }, 403);
+  const locked = g.failed_code_attempts >= LIMITS.codeLockTotal;
+  const version = `${g.version}${locked ? "L" : ""}`;
+  if (c.req.query("v") === version) return c.body(null, 304);
+  const after = Math.max(0, Number.parseInt(c.req.query("after") ?? "0", 10) || 0);
+  const board = await boardState(c.env.DB, g.id, after);
+  return c.json({
+    version,
+    endsAt: g.ends_at,
+    endedAt: g.ended_at,
+    active: isActive(g, Date.now()),
+    code: g.join_code,
+    locked,
     ...board,
   });
 });

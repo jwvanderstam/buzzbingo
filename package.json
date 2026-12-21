@@ -4,7 +4,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build:client": "esbuild src/client/play.ts src/client/forms.ts src/client/resume.ts --bundle --minify --format=esm --target=es2022 --outdir=public/js",
+    "build:client": "esbuild src/client/play.ts src/client/forms.ts src/client/resume.ts src/client/host.ts --bundle --minify --format=esm --target=es2022 --outdir=public/js",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit && tsc --noEmit -p src/client",

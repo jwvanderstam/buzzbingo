@@ -30,4 +30,10 @@ all?.addEventListener("change", () => {
   for (const cb of document.querySelectorAll<HTMLInputElement>('input[name="ids"]')) cb.checked = all.checked;
 });
 
+// Server renders times in UTC; show them in the viewer's own time zone.
+for (const t of document.querySelectorAll<HTMLTimeElement>("time[data-local]")) {
+  const d = new Date(t.dateTime);
+  if (!Number.isNaN(d.getTime())) t.textContent = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
 export {};

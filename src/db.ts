@@ -30,6 +30,8 @@ export const Q = {
     WHERE id = ?1 AND marks = ?2 AND gameday_id = ?7 AND removed_at IS NULL AND ${ACTIVE_GAMEDAY("?7", "?8")}`,
   playersOfGameday:
     "SELECT id, nickname, mark_count, first_bingo_at, removed_at FROM players WHERE gameday_id = ?1",
+  playersForResults:
+    "SELECT id, nickname, card_json, marks, mark_count, first_bingo_at, removed_at FROM players WHERE gameday_id = ?1",
   removePlayer: `UPDATE players SET removed_at = ?3
     WHERE id = ?1 AND gameday_id = ?2 AND removed_at IS NULL AND ${ACTIVE_GAMEDAY("?2", "?3")}`,
 
@@ -37,6 +39,9 @@ export const Q = {
   insertEvent: "INSERT INTO events (gameday_id, player_id, type, cell_index, word, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
   eventsAfter:
     "SELECT id, player_id, type, word, at FROM events WHERE gameday_id = ?1 AND id > ?2 ORDER BY id DESC LIMIT 50",
+  // Whole log for the results page; capped (one row over the cap, to detect truncation) so a huge
+  // game can't blow the read budget. Callers pass the cap + 1 as ?2.
+  eventsForResults: "SELECT player_id, type, word, at FROM events WHERE gameday_id = ?1 ORDER BY id LIMIT ?2",
 
   // words
   approvedWords: "SELECT text FROM words WHERE status = 'approved'",
