@@ -7,13 +7,13 @@ import {
 } from "../auth";
 import { getGameday, type GamedayRow, Q } from "../db";
 import type { Env } from "../env";
-import { createGameday, endGameday, GameError, joinGameday, regenerateCode, removePlayer } from "../game";
+import { createGameday, endGameday, gamedayResults, GameError, joinGameday, regenerateCode, removePlayer } from "../game";
 import { isActive } from "../lib/clock";
 import { allow, LIMITS, recentCount, recordStmt } from "../lib/ratelimit";
 import { ID_RE, safeEqual } from "../lib/tokens";
 import { Message } from "../views/layout";
 import {
-  CodePage, HostPage, LandingPage, NicknamePage, PlayPage, RemovedPage, ResumePage, WelcomePage,
+  CodePage, HostPage, HostScreenPage, LandingPage, NicknamePage, PlayPage, RemovedPage, ResultsPage, ResumePage, WelcomePage,
 } from "../views/pages";
 import { codeSchema, firstError, formField, nicknameSchema } from "./validate";
 
@@ -169,13 +169,17 @@ async function requireHost(c: Ctx): Promise<GamedayRow | Response> {
   return g;
 }
 
+function qrSvg(url: string) {
+  const qr = qrcode(0, "M");
+  qr.addData(url);
+  qr.make();
+  return qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+}
+
 pub.get(`${G}/host`, async (c) => {
   const g = await requireHost(c);
   if (g instanceof Response) return g;
   const shareUrl = `${origin(c)}/g/${g.id}`;
-  const qr = qrcode(0, "M");
-  qr.addData(shareUrl);
-  qr.make();
   const { results } = await c.env.DB.prepare(Q.playersOfGameday)
     .bind(g.id)
     .all<{ id: string; nickname: string; removed_at: number | null }>();
@@ -184,7 +188,7 @@ pub.get(`${G}/host`, async (c) => {
       gid={g.id}
       code={g.join_code}
       shareUrl={shareUrl}
-      qrSvg={qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true })}
+      qrSvg={qrSvg(shareUrl)}
       hostResumeUrl={`${shareUrl}/resume#h.${getCookie(c, COOKIE.host)}`}
       active={isActive(g, Date.now())}
       endsAt={g.ends_at}
@@ -192,6 +196,32 @@ pub.get(`${G}/host`, async (c) => {
       players={results.map((p) => ({ id: p.id, nickname: p.nickname, removed: p.removed_at !== null }))}
     />,
   );
+});
+
+pub.get(`${G}/host/screen`, async (c) => {
+  const g = await requireHost(c);
+  if (g instanceof Response) return g;
+  const joinUrl = `${origin(c)}/g/${g.id}`;
+  return c.html(<HostScreenPage state={{ gid: g.id, joinUrl }} code={g.join_code} qrSvg={qrSvg(joinUrl)} active={isActive(g, Date.now())} />);
+});
+
+// ---- Results (after the game ends; host and players only) ----
+
+pub.get(`${G}/results`, async (c) => {
+  const g = await load(c);
+  if (!g) return notFound(c);
+  const host = await isHost(c, g);
+  if (!host && !(await currentPlayer(c, g.id))) {
+    return c.html(<Message title="Players only" text="Results are visible to the host and the players of this gameday." />, 403);
+  }
+  const now = Date.now();
+  if (isActive(g, now)) {
+    return c.html(
+      <Message title="Still playing" text="Results appear when the game ends." link={{ href: host ? `/g/${g.id}/host` : `/g/${g.id}`, label: "Back to the game" }} />,
+      409,
+    );
+  }
+  return c.html(<ResultsPage gid={g.id} results={await gamedayResults(c.env.DB, g, now)} startedAt={g.created_at} isHost={host} />);
 });
 
 pub.post(`${G}/host/end`, async (c) => {

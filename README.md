@@ -72,6 +72,18 @@ Wrangler prints the `https://buzzbingo.<your-subdomain>.workers.dev` URL. The da
 Changing `ADMIN_TOKEN` signs out the admin. Changing `SESSION_SECRET` invalidates
 half-finished joins (code entered, no nickname yet); players and hosts are unaffected.
 
+## Host screen and results
+
+- **Projector screen** (`/g/<id>/host/screen`, linked from the host page): QR code, join code (with a
+  *Hide code* button for recorded calls), live leaderboard and a "just heard" feed. It polls every
+  10 s while things happen, slowing to 60 s and then 5 min when the room goes quiet. Unchanged polls
+  are a 304 after one row read, so a single 10 s screen costs about 360 requests per hour.
+  Players' phones keep polling every 30 s.
+- **Results** (`/g/<id>/results`, host and players only, once the game has ended): final leaderboard,
+  most-heard buzzword (players who had it marked at the end, out of those who had it on their card),
+  a timeline of the first tap and every bingo, and a chart of taps over time. Everything is computed
+  from the existing tables; no schema change.
+
 ## Editing the word pool
 
 - `seed/words.sql` holds the starting words. Re-running the seed only adds missing words

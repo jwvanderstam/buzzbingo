@@ -54,6 +54,7 @@ function render() {
   const pill = $("bingo-pill");
   pill.textContent = bingoAt ? `★ BINGO ${hhmm(bingoAt)}` : "No bingo yet";
   pill.classList.toggle("pill-win", !!bingoAt);
+  $("results-link").hidden = active;
   renderTimer();
 }
 

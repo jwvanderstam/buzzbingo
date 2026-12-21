@@ -4,6 +4,7 @@ import { cardFor, WORDS_PER_CARD } from "./lib/card";
 import { GAMEDAY_MS, isActive } from "./lib/clock";
 import { collapse, normKey } from "./lib/normalize";
 import { rankPlayers } from "./lib/rank";
+import { computeResults, type ResultEvent } from "./lib/results";
 import { newId, newJoinCode, newToken, sha256Hex } from "./lib/tokens";
 
 export type GameErrorCode = "too_few_words" | "ended" | "removed" | "nickname_taken" | "conflict";
@@ -143,6 +144,30 @@ export async function boardState(db: D1Database, gid: string, after: number) {
     at: e.at,
   }));
   return { leaderboard, feed };
+}
+
+/** Final results of a gameday (meant for ended games, works on any). */
+export async function gamedayResults(db: D1Database, g: GamedayRow, now: number) {
+  const [players, events] = await db.batch([
+    db.prepare(Q.playersForResults).bind(g.id),
+    db.prepare(Q.eventsForResults).bind(g.id),
+  ]);
+  type P = Pick<PlayerRow, "id" | "nickname" | "card_json" | "marks" | "mark_count" | "first_bingo_at" | "removed_at">;
+  type E = { player_id: string; type: ResultEvent["type"]; word: string | null; at: number };
+  return computeResults({
+    startedAt: g.created_at,
+    endedAt: Math.min(g.ended_at ?? g.ends_at, g.ends_at, now),
+    players: (players!.results as P[]).map((p) => ({
+      id: p.id,
+      nickname: p.nickname,
+      card: JSON.parse(p.card_json) as string[],
+      marks: p.marks,
+      markCount: p.mark_count,
+      bingoAt: p.first_bingo_at,
+      removed: p.removed_at !== null,
+    })),
+    events: (events!.results as E[]).map((e) => ({ playerId: e.player_id, type: e.type, word: e.word, at: e.at })),
+  });
 }
 
 export async function endGameday(db: D1Database, gid: string, now: number) {
