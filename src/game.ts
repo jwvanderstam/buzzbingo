@@ -15,9 +15,21 @@ export class GameError extends Error {
   }
 }
 
-export async function createGameday(db: D1Database, now: number) {
-  const { results } = await db.prepare(Q.approvedWords).all<{ text: string }>();
-  const pool = results.map((r) => r.text);
+/**
+ * Start a gameday. With `customWords` (already validated) the gameday uses the host's own list;
+ * otherwise it snapshots the shared pool of approved words.
+ */
+export async function createGameday(db: D1Database, now: number, customWords: readonly string[] | null = null) {
+  let pool: string[];
+  if (customWords) {
+    pool = [...customWords];
+  } else {
+    const { results } = await db.prepare(Q.approvedWords).all<{ text: string }>();
+    pool = results.map((r) => r.text);
+  }
+  if (customWords && pool.length < WORDS_PER_CARD) {
+    throw new GameError("too_few_words", `A card needs ${WORDS_PER_CARD} different words (the list has ${pool.length}).`);
+  }
   if (pool.length < WORDS_PER_CARD) {
     throw new GameError(
       "too_few_words",

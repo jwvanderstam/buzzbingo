@@ -49,16 +49,29 @@ query in `src/db.ts` is index-backed.
 
 ## Deploying to *.workers.dev
 
-You log in yourself; nothing here deploys automatically.
+### Automatically, from GitHub Actions (recommended)
+
+`.github/workflows/ci.yml` typechecks, tests and dry-run builds every push and pull request. On a push
+to `main` it also deploys, once these repository secrets exist (Settings → Secrets and variables →
+Actions):
+
+| Secret | Value |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | A token from the **Edit Cloudflare Workers** template, plus **Account → D1 → Edit** |
+| `CLOUDFLARE_ACCOUNT_ID` | Your account id (Workers & Pages overview, right-hand column) |
+| `ADMIN_TOKEN` | A long random string; you use it to sign in at `/admin` |
+| `SESSION_SECRET` | Another long random string |
+
+The deploy job creates the `buzzbingo` D1 database (in Western Europe) if it does not exist, applies
+migrations, seeds the word pool only while it is empty (so deleted words stay deleted), uploads
+whichever of the two Worker secrets are set in GitHub, and deploys. Without the
+Cloudflare secrets the job is skipped and CI stays green.
+
+### By hand
 
 ```sh
 npx wrangler login
-npx wrangler d1 create buzzbingo
-```
-
-Copy the printed `database_id` into `wrangler.jsonc` (replacing the zeros), then:
-
-```sh
+npx wrangler d1 create buzzbingo --location weur   # once; the config finds it by name
 npm run db:migrate:remote
 npm run db:seed:remote
 npx wrangler secret put ADMIN_TOKEN      # paste a long random string

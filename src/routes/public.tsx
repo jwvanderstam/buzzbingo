@@ -15,7 +15,7 @@ import { Message } from "../views/layout";
 import {
   CodePage, HostPage, HostScreenPage, LandingPage, NicknamePage, PlayPage, RemovedPage, ResultsPage, ResumePage, WelcomePage,
 } from "../views/pages";
-import { codeSchema, firstError, formField, nicknameSchema } from "./validate";
+import { codeSchema, firstError, formField, nicknameSchema, parseCustomWords } from "./validate";
 
 export const pub = new Hono<{ Bindings: Env }>();
 
@@ -35,16 +35,20 @@ pub.get("/", (c) => c.html(<LandingPage />));
 
 pub.post("/gamedays", async (c) => {
   const now = Date.now();
+  // Validate before rate limiting, so fixing a typo in the list doesn't use up the hourly quota.
+  const wordsInput = await formField(c.req, "words");
+  const custom = parseCustomWords(wordsInput);
+  if (!custom.ok) return c.html(<LandingPage error={custom.error} words={wordsInput} />, 400);
   const { limit, windowMs } = LIMITS.create;
   if (!(await allow(c.env.DB, `create:${await ipKey(c)}`, limit, windowMs, now))) {
-    return c.html(<LandingPage error="You started a lot of gamedays recently. Please try again in an hour." />, 429);
+    return c.html(<LandingPage error="You started a lot of gamedays recently. Please try again in an hour." words={wordsInput} />, 429);
   }
   try {
-    const { id, hostToken } = await createGameday(c.env.DB, now);
+    const { id, hostToken } = await createGameday(c.env.DB, now, custom.words);
     setGamedayCookie(c, COOKIE.host, hostToken, id);
     return c.redirect(`/g/${id}/host`, 303);
   } catch (e) {
-    if (e instanceof GameError) return c.html(<LandingPage error={e.message} />, 503);
+    if (e instanceof GameError) return c.html(<LandingPage error={e.message} words={wordsInput} />, 503);
     throw e;
   }
 });

@@ -9,9 +9,9 @@
   "d1_databases": [
     {
       "binding": "DB",
+      // Looked up by name: `wrangler deploy` and `wrangler d1 ...` find (or create) the
+      // database called "buzzbingo" in your account, so no database_id is needed here.
       "database_name": "buzzbingo",
-      // Replace with the id printed by `npx wrangler d1 create buzzbingo`.
-      "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
     }
   ],
