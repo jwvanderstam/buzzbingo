@@ -15,7 +15,7 @@ export const wordSchema = z
   .pipe(z.string().min(1, "Enter a word.").max(WORD_MAX, `Use at most ${WORD_MAX} characters.`).refine(noControl, "Invalid characters."));
 
 export const CUSTOM_WORDS_MAX = 200;
-const CUSTOM_WORDS_INPUT_MAX = 20_000;
+export const CUSTOM_WORDS_INPUT_MAX = 20_000;
 
 /**
  * A host's own word list: one word or phrase per line. Blank lines are ignored and

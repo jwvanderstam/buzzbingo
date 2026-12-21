@@ -1,6 +1,7 @@
 import { raw } from "hono/html";
 import { ErrorNote, Layout, Page } from "./layout";
 import { FREE_INDEX, isMarked } from "../lib/bingo";
+import { CUSTOM_WORDS_INPUT_MAX } from "../routes/validate";
 
 export function LandingPage(props: { error?: string; words?: string }) {
   return (
@@ -12,7 +13,7 @@ export function LandingPage(props: { error?: string; words?: string }) {
         <details open={props.words ? true : undefined}>
           <summary>Use your own words (optional)</summary>
           <label for="words">One word or phrase per line</label>
-          <textarea id="words" name="words" rows={8} maxlength={12000} aria-describedby="words-help">
+          <textarea id="words" name="words" rows={8} maxlength={CUSTOM_WORDS_INPUT_MAX} aria-describedby="words-help">
             {props.words ?? ""}
           </textarea>
           <p id="words-help" class="muted">
