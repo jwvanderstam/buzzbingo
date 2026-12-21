@@ -54,21 +54,26 @@ api.get(`${G}/state`, async (c) => {
   });
 });
 
-/** Host screen poll: same 304 contract as /state, plus the join code and player count. */
+/**
+ * Host screen poll: same 304 contract as /state, plus the join code and lock state. Wrong codes
+ * don't bump the gameday version, so the lock state is part of this endpoint's version string.
+ */
 api.get(`${G}/host`, async (c) => {
   const g = await getGameday(c.env.DB, c.req.param("gid")!);
   if (!g) return c.json({ error: "Gameday not found." }, 404);
   if (!(await isHost(c, g))) return c.json({ error: "Host only." }, 403);
-  if (c.req.query("v") === String(g.version)) return c.body(null, 304);
+  const locked = g.failed_code_attempts >= LIMITS.codeLockTotal;
+  const version = `${g.version}${locked ? "L" : ""}`;
+  if (c.req.query("v") === version) return c.body(null, 304);
   const after = Math.max(0, Number.parseInt(c.req.query("after") ?? "0", 10) || 0);
   const board = await boardState(c.env.DB, g.id, after);
   return c.json({
-    version: g.version,
+    version,
     endsAt: g.ends_at,
     endedAt: g.ended_at,
     active: isActive(g, Date.now()),
     code: g.join_code,
-    locked: g.failed_code_attempts >= LIMITS.codeLockTotal,
+    locked,
     ...board,
   });
 });

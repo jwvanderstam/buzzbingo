@@ -146,15 +146,23 @@ export async function boardState(db: D1Database, gid: string, after: number) {
   return { leaderboard, feed };
 }
 
-/** Final results of a gameday (meant for ended games, works on any). */
-export async function gamedayResults(db: D1Database, g: GamedayRow, now: number) {
-  const [players, events] = await db.batch([
+export const RESULTS_EVENT_CAP = 20_000;
+
+/**
+ * Final results of a gameday (meant for ended games, works on any). The leaderboard and word stats
+ * come from the players table and are always complete; the timeline's first tap and the activity
+ * chart come from the event log, which is capped, and `partial` says when it was cut off.
+ */
+export async function gamedayResults(db: D1Database, g: GamedayRow, now: number, cap = RESULTS_EVENT_CAP) {
+  const [players, eventRows] = await db.batch([
     db.prepare(Q.playersForResults).bind(g.id),
-    db.prepare(Q.eventsForResults).bind(g.id),
+    db.prepare(Q.eventsForResults).bind(g.id, cap + 1),
   ]);
+  const partial = eventRows!.results.length > cap;
+  const events = { results: eventRows!.results.slice(0, cap) };
   type P = Pick<PlayerRow, "id" | "nickname" | "card_json" | "marks" | "mark_count" | "first_bingo_at" | "removed_at">;
   type E = { player_id: string; type: ResultEvent["type"]; word: string | null; at: number };
-  return computeResults({
+  const results = computeResults({
     startedAt: g.created_at,
     endedAt: Math.min(g.ended_at ?? g.ends_at, g.ends_at, now),
     players: (players!.results as P[]).map((p) => ({
@@ -166,8 +174,9 @@ export async function gamedayResults(db: D1Database, g: GamedayRow, now: number)
       bingoAt: p.first_bingo_at,
       removed: p.removed_at !== null,
     })),
-    events: (events!.results as E[]).map((e) => ({ playerId: e.player_id, type: e.type, word: e.word, at: e.at })),
+    events: (events.results as E[]).map((e) => ({ playerId: e.player_id, type: e.type, word: e.word, at: e.at })),
   });
+  return { ...results, partial };
 }
 
 export async function endGameday(db: D1Database, gid: string, now: number) {

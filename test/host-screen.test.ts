@@ -1,4 +1,7 @@
+import { env } from "cloudflare:workers";
 import { describe, beforeAll, expect, it } from "vitest";
+import { gamedayResults } from "../src/game";
+import type { GamedayRow } from "../src/db";
 import { Browser, cardOf, join, mark, newGameday, seedWords } from "./helpers";
 
 beforeAll(() => seedWords());
@@ -31,12 +34,24 @@ describe("host projector screen", () => {
 
     await mark(a, gid, 0);
     const next = (await (await host.req(`/g/${gid}/api/host?v=${first.version}&after=0`)).json()) as any;
-    expect(next.version).toBeGreaterThan(first.version);
+    expect(next.version).not.toBe(first.version);
     expect(next.feed[0]).toMatchObject({ nickname: "Ann", type: "mark" });
 
     await host.req(`/g/${gid}/host/code`, { form: {} });
     const recoded = (await (await host.req(`/g/${gid}/api/host?v=${next.version}`)).json()) as any;
     expect(recoded.code).not.toBe(code);
+  });
+
+  it("host API reports a code lock even though wrong codes don't bump the version", async () => {
+    const { gid, host } = await newGameday();
+    const first = (await (await host.req(`/g/${gid}/api/host?v=`)).json()) as any;
+    expect(first.locked).toBe(false);
+    await env.DB.prepare("UPDATE gamedays SET failed_code_attempts = 100 WHERE id = ?1").bind(gid).run();
+    const res = await host.req(`/g/${gid}/api/host?v=${first.version}`);
+    expect(res.status).toBe(200);
+    const next = (await res.json()) as any;
+    expect(next.locked).toBe(true);
+    expect((await host.req(`/g/${gid}/api/host?v=${next.version}`)).status).toBe(304);
   });
 });
 
@@ -64,6 +79,18 @@ describe("results page", () => {
     if (shared >= 0 && shared !== 12) expect(html).toContain(`<p class="hero-word">${words[0]}</p>`);
     expect((await host.req(`/g/${gid}/results`)).status).toBe(200);
     expect(await (await host.req(`/g/${gid}/host`)).text()).toContain(`/g/${gid}/results`);
+  });
+
+  it("flags results as partial when the event log is over the cap", async () => {
+    const { gid, code } = await newGameday();
+    const a = await join(gid, code, "Ann");
+    for (const cell of [0, 1, 2]) await mark(a, gid, cell);
+    const g = (await env.DB.prepare("SELECT * FROM gamedays WHERE id = ?1").bind(gid).first<GamedayRow>())!;
+    expect((await gamedayResults(env.DB, g, Date.now())).partial).toBe(false);
+    const cut = await gamedayResults(env.DB, g, Date.now(), 2);
+    expect(cut.partial).toBe(true);
+    expect(cut.activity.buckets.reduce((x, y) => x + y, 0)).toBe(2);
+    expect(cut.leaderboard[0]).toMatchObject({ nickname: "Ann", markCount: 3 });
   });
 
   it("play page shows the results link only once the game is over", async () => {

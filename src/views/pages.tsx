@@ -472,7 +472,7 @@ function TimelineText(props: { e: TimelineEntry }) {
   }
 }
 
-export function ResultsPage(props: { gid: string; results: Results; startedAt: number; isHost: boolean }) {
+export function ResultsPage(props: { gid: string; results: Results & { partial: boolean }; startedAt: number; isHost: boolean }) {
   const r = props.results;
   const top = r.words[0];
   const maxBucket = Math.max(1, ...r.activity.buckets);
@@ -535,6 +535,12 @@ export function ResultsPage(props: { gid: string; results: Results; startedAt: n
 
       <section aria-labelledby="timeline">
         <h2 id="timeline">Timeline</h2>
+        {r.partial && (
+          <p class="notice">
+            Busy game! The timeline and chart only cover the first part of the game. The leaderboard and buzzword counts above are
+            complete.
+          </p>
+        )}
         <ol class="timeline">
           {r.timeline.map((e) => (
             <li class={`tl-${e.kind}`}>

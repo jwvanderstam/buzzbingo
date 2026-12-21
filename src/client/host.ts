@@ -4,7 +4,7 @@ interface InitState { gid: string; joinUrl: string }
 interface Standing { id: string; nickname: string; markCount: number; bingoAt: number | null }
 interface FeedItem { id: number; nickname: string; type: "mark" | "unmark" | "bingo"; word: string | null; at: number }
 interface HostState {
-  version: number;
+  version: string;
   endsAt: number;
   endedAt: number | null;
   active: boolean;
@@ -21,7 +21,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const init = JSON.parse($("screen").dataset.state!) as InitState;
 const api = `/g/${init.gid}/api/host`;
 
-let version = -1;
+let version = "";
 let after = 0;
 let active = true;
 let endsAt = 0;
@@ -71,8 +71,19 @@ function addFeed(items: FeedItem[]) {
   while (ul.children.length > 12) ul.lastElementChild!.remove();
 }
 
+function renderStatus() {
+  $("screen-status").textContent = active ? "Live" : "Game over";
+  $("screen-over").hidden = active;
+}
+
 function renderTimer() {
   const t = $("screen-timer");
+  // A gameday that runs out its 24 h doesn't bump the version, so the screen ends it locally.
+  if (active && endsAt && Date.now() >= endsAt) {
+    active = false;
+    clearTimeout(timer);
+    renderStatus();
+  }
   if (!active) {
     t.textContent = "";
     return;
@@ -82,7 +93,7 @@ function renderTimer() {
 }
 
 function apply(d: HostState) {
-  if (version !== -1 && d.version !== version) lastChange = Date.now();
+  if (version !== "" && d.version !== version) lastChange = Date.now();
   version = d.version;
   active = d.active;
   endsAt = d.endsAt;
@@ -90,8 +101,7 @@ function apply(d: HostState) {
   code.dataset.code = d.code;
   if (!code.classList.contains("concealed")) code.textContent = d.code;
   $("screen-locked").hidden = !d.locked;
-  $("screen-status").textContent = active ? "Live" : "Game over";
-  $("screen-over").hidden = active;
+  renderStatus();
   renderBoard(d.leaderboard);
   if (d.feed.length) {
     addFeed(d.feed); // newest first, like the server sends it

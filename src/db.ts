@@ -39,8 +39,9 @@ export const Q = {
   insertEvent: "INSERT INTO events (gameday_id, player_id, type, cell_index, word, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
   eventsAfter:
     "SELECT id, player_id, type, word, at FROM events WHERE gameday_id = ?1 AND id > ?2 ORDER BY id DESC LIMIT 50",
-  // Whole log for the results page; capped so one huge game can't blow the read budget.
-  eventsForResults: "SELECT player_id, type, word, at FROM events WHERE gameday_id = ?1 ORDER BY id LIMIT 20000",
+  // Whole log for the results page; capped (one row over the cap, to detect truncation) so a huge
+  // game can't blow the read budget. Callers pass the cap + 1 as ?2.
+  eventsForResults: "SELECT player_id, type, word, at FROM events WHERE gameday_id = ?1 ORDER BY id LIMIT ?2",
 
   // words
   approvedWords: "SELECT text FROM words WHERE status = 'approved'",
