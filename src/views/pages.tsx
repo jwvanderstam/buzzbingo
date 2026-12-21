@@ -7,7 +7,9 @@ import { CUSTOM_WORDS_INPUT_MAX } from "../routes/validate";
 export function LandingPage(props: { error?: string; words?: string }) {
   return (
     <Page title="Start">
-      <h1>Buzzword Bingo</h1>
+      <img class="mascot hero-mascot" src="/img/mascot.svg" alt="" width="176" height="200" />
+      <h1>Tremendous Bingo</h1>
+      <p class="tagline">The best buzzword bingo. Maybe ever. Everybody says so.</p>
       <p>Play bingo with the buzzwords from your next meeting. Start a gameday, share the link and code, and tap a word when you hear it.</p>
       <ErrorNote text={props.error} />
       <form method="post" action="/gamedays">
@@ -43,7 +45,7 @@ export function HostPage(props: {
 }) {
   return (
     <Page title="Host" script="forms">
-      <h1>Your gameday</h1>
+      <h1>Your Gameday. Very Classy.</h1>
       {!props.active && <p class="notice">This gameday has ended. Results stay viewable.</p>}
       <section class="share">
         <h2>Share this</h2>
@@ -296,7 +298,9 @@ export function PlayPage(props: { state: PlayState; card: string[]; active: bool
           </button>
         </nav>
         <div id="celebrate" class="celebrate" hidden>
+          <img class="mascot" src="/img/mascot.svg" alt="" width="192" height="218" />
           <p class="burst">BINGO!</p>
+          <p class="burst-sub">Tremendous. Huge.</p>
         </div>
         <div id="toast" class="toast" role="status" hidden></div>
         <div id="live" class="sr-only" aria-live="assertive"></div>
@@ -404,7 +408,8 @@ export function HostScreenPage(props: { state: HostScreenState; code: string; qr
     <Layout title="Live · Buzzword Bingo" bodyClass="screen" script="host">
       <div id="screen" class="screen-grid" data-state={JSON.stringify(state)}>
         <section class="screen-join" aria-label="How to join">
-          <p class="screen-brand">Buzzword Bingo</p>
+          <img class="mascot" src="/img/mascot.svg" alt="" width="160" height="182" />
+          <p class="screen-brand">Tremendous Bingo</p>
           <div class="qr screen-qr" role="img" aria-label="QR code for the link">
             {raw(props.qrSvg)}
           </div>
@@ -492,7 +497,7 @@ export function ResultsPage(props: { gid: string; results: Results & { partial: 
   const bw = W / Math.max(1, r.activity.buckets.length);
   return (
     <Page title="Results" script="forms">
-      <h1>Results</h1>
+      <h1>The Greatest Results</h1>
       <p class="muted">
         {r.players} {r.players === 1 ? "player" : "players"}, {r.totalMarks} words tapped in total.
       </p>

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 250" role="img" aria-label="Cartoon host in a gold crown and chain">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7a5a14"/><stop offset=".25" stop-color="#f9e27d"/><stop offset=".45" stop-color="#c99a2e"/>
+      <stop offset=".55" stop-color="#fff4b8"/><stop offset=".75" stop-color="#d4a73a"/><stop offset="1" stop-color="#8a6a1c"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#14100a" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- legs and shoes -->
+    <path d="M70 205 h80 v22 h-80z" fill="url(#g)"/>
+    <path d="M62 226 q0 -8 12 -8 h28 v12 h-40z M118 218 h28 q12 0 12 8 v4 h-40z" fill="#14100a"/>
+    <!-- sweater body -->
+    <path d="M58 212 q-6 -58 22 -74 h60 q28 16 22 74z" fill="#5d5d5d"/>
+    <!-- left arm -->
+    <path d="M66 150 q-22 20 -18 52 q8 6 16 0 q-2 -22 10 -36z" fill="#5d5d5d"/>
+    <circle cx="56" cy="204" r="10" fill="#f6cf9c"/>
+    <!-- right arm waving -->
+    <path d="M150 150 q22 -8 34 -36 q-8 -8 -16 -4 q-8 18 -24 24z" fill="#5d5d5d"/>
+    <path d="M178 112 l-4 -22 q3 -4 6 0 l3 14 l2 -18 q4 -4 7 0 l-1 18 l5 -14 q4 -3 6 1 l-5 18 l7 -8 q4 0 4 4 l-10 16 q-8 8 -20 -9z" fill="#f6cf9c"/>
+    <!-- gold chain + medallion -->
+    <path d="M80 142 q30 40 60 0" fill="none" stroke="url(#g)" stroke-width="7"/>
+    <path d="M80 142 q30 40 60 0" fill="none" stroke-width="1.5" stroke-dasharray="3 5"/>
+    <circle cx="110" cy="178" r="15" fill="url(#g)"/>
+    <text x="110" y="185" font-family="Georgia, serif" font-weight="900" font-size="20" text-anchor="middle" fill="#14100a" stroke="none">B</text>
+    <!-- ears -->
+    <circle cx="48" cy="86" r="10" fill="#f6cf9c"/><circle cx="172" cy="86" r="10" fill="#f6cf9c"/>
+    <!-- head -->
+    <ellipse cx="110" cy="84" rx="62" ry="58" fill="#f6cf9c"/>
+    <!-- beard -->
+    <path d="M52 92 q4 50 58 54 q54 -4 58 -54 q-10 16 -24 14 q-14 -10 -34 -8 q-20 -2 -34 8 q-14 2 -24 -14z" fill="#9a6a35"/>
+    <!-- mouth -->
+    <path d="M98 116 q12 12 24 0 q-12 -4 -24 0z" fill="#14100a"/>
+    <path d="M101 116 h18 v3 h-18z" fill="#fff" stroke="none"/>
+    <!-- glasses -->
+    <circle cx="88" cy="80" r="17" fill="#fff"/><circle cx="132" cy="80" r="17" fill="#fff"/>
+    <path d="M105 80 h10 M71 78 l-20 -2 M149 78 l20 -2" fill="none"/>
+    <circle cx="93" cy="82" r="3.5" fill="#14100a"/><circle cx="127" cy="82" r="3.5" fill="#14100a"/>
+    <!-- eyebrows -->
+    <path d="M76 58 q12 -6 22 0 M122 58 q10 -6 22 0" fill="none"/>
+    <!-- stubble -->
+    <path d="M62 52 l-3 -5 M72 42 l-2 -5 M84 35 l-1 -5 M97 31 v-5 M110 30 v-5 M123 31 v-5 M136 35 l1 -5 M148 42 l2 -5 M158 52 l3 -5" fill="none" stroke-width="2"/>
+    <!-- crown -->
+    <path d="M74 36 l-6 -30 l22 16 l20 -20 l20 20 l22 -16 l-6 30 q-36 -10 -72 0z" fill="url(#g)"/>
+    <circle cx="110" cy="10" r="4" fill="#c1121f"/><circle cx="68" cy="8" r="3.5" fill="#1d4ed8"/><circle cx="152" cy="8" r="3.5" fill="#15803d"/>
+  </g>
+</svg>
