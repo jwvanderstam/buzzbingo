@@ -32,10 +32,12 @@ a { color: var(--brand); }
 h1 { font-size: 1.6rem; margin: 0.2rem 0 0.8rem; }
 h2 { font-size: 1.1rem; margin: 1.4rem 0 0.5rem; }
 label { display: block; font-weight: 600; margin: 0.8rem 0 0.3rem; }
-input:not([type="checkbox"]) {
+input:not([type="checkbox"]), textarea {
   width: 100%; font: inherit; font-size: 1.1rem; padding: 0.7rem 0.8rem;
   border: 2px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink);
 }
+textarea { font-size: 1rem; resize: vertical; }
+form details { margin: 0 0 1rem; }
 .code-input { font-size: 2rem; letter-spacing: 0.5em; text-align: center; font-variant-numeric: tabular-nums; }
 .btn {
   display: inline-block; font: inherit; font-weight: 700; border: 0; border-radius: 10px; cursor: pointer;
