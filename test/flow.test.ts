@@ -76,6 +76,78 @@ describe("create and join", () => {
   });
 });
 
+describe("custom words", () => {
+  const own = (n: number, prefix = "Own") => Array.from({ length: n }, (_, i) => `${prefix} ${i}`);
+  const create = (words: string, b = new Browser()) => b.req("/gamedays", { form: { words } });
+  const snapshot = async (res: Response) => {
+    const gid = res.headers.get("location")!.split("/")[2]!;
+    const g = await env.DB.prepare("SELECT pool_snapshot_json FROM gamedays WHERE id = ?1").bind(gid).first<any>();
+    return { gid, pool: JSON.parse(g.pool_snapshot_json) as string[] };
+  };
+
+  it("starts a gameday with the host's own words, trimmed and deduplicated", async () => {
+    const lines = ["", ...own(24), "  own 3  ", "Own   5", "\t", "  Shipping   it  "];
+    const res = await create(lines.join("\r\n"));
+    expect(res.status).toBe(303);
+    const { gid, pool } = await snapshot(res);
+    expect(pool).toEqual([...own(24), "Shipping it"]);
+    const row = await env.DB.prepare("SELECT join_code FROM gamedays WHERE id = ?1").bind(gid).first<any>();
+    const card = await cardOf(await join(gid, row.join_code, "Ann"), gid);
+    expect(card.filter((w) => w !== "FREE").every((w) => pool.includes(w))).toBe(true);
+  });
+
+  it("uses the shared word list when the field is blank", async () => {
+    const { pool } = await snapshot(await create("  \n\n "));
+    expect(pool.some((w) => w.startsWith("Word "))).toBe(true);
+  });
+
+  it("works even when the shared list is too small", async () => {
+    const { results } = await env.DB.prepare("SELECT id FROM words WHERE status = 'approved'").all<{ id: number }>();
+    await env.DB.prepare("UPDATE words SET status = 'pending' WHERE status = 'approved'").run();
+    try {
+      expect((await create(own(24).join("\n"))).status).toBe(303);
+    } finally {
+      await env.DB.batch(results.map((r) => env.DB.prepare("UPDATE words SET status = 'approved' WHERE id = ?1").bind(r.id)));
+    }
+  });
+
+  it("escapes the host's words on the card", async () => {
+    const res = await create([...own(23), "<b>synergy</b>"].join("\n"));
+    const { gid } = await snapshot(res);
+    const row = await env.DB.prepare("SELECT join_code FROM gamedays WHERE id = ?1").bind(gid).first<any>();
+    const html = await (await (await join(gid, row.join_code, "Ann")).req(`/g/${gid}`)).text();
+    expect(html).not.toContain("<b>synergy</b>");
+    expect(html).toContain("&lt;b&gt;synergy&lt;/b&gt;");
+  });
+
+  it("rejects too few distinct words and keeps what the host typed", async () => {
+    const typed = [...own(23), "own 0"].join("\n");
+    const res = await create(typed);
+    expect(res.status).toBe(400);
+    const html = await res.text();
+    expect(html).toContain("You entered 23; add 1 more");
+    expect(html).toContain("<details open");
+    expect(html).toContain("Own 22");
+  });
+
+  it("rejects words that are too long, too many words, and oversized input", async () => {
+    let res = await create([...own(24), "x".repeat(41)].join("\n"));
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain("at most 40 characters");
+    res = await create(own(201).join("\n"));
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain("at most 200 words");
+    expect((await create("x\n".repeat(10_001))).status).toBe(400);
+    expect((await create(own(200).join("\n"))).status).toBe(303);
+  });
+
+  it("does not count rejected lists against the hourly start limit", async () => {
+    const b = new Browser();
+    for (let i = 0; i < 12; i++) expect((await create("too short", b)).status).toBe(400);
+    expect((await create(own(24).join("\n"), b)).status).toBe(303);
+  });
+});
+
 describe("cards", () => {
   it("are different per player and identical across reloads", async () => {
     const { gid, code } = await newGameday();

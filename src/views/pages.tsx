@@ -2,13 +2,23 @@ import { raw } from "hono/html";
 import { ErrorNote, Layout, Page } from "./layout";
 import { FREE_INDEX, isMarked } from "../lib/bingo";
 
-export function LandingPage(props: { error?: string }) {
+export function LandingPage(props: { error?: string; words?: string }) {
   return (
     <Page title="Start">
       <h1>Buzzword Bingo</h1>
       <p>Play bingo with the buzzwords from your next meeting. Start a gameday, share the link and code, and tap a word when you hear it.</p>
       <ErrorNote text={props.error} />
       <form method="post" action="/gamedays">
+        <details open={props.words ? true : undefined}>
+          <summary>Use your own words (optional)</summary>
+          <label for="words">One word or phrase per line</label>
+          <textarea id="words" name="words" rows={8} maxlength={12000} aria-describedby="words-help">
+            {props.words ?? ""}
+          </textarea>
+          <p id="words-help" class="muted">
+            At least 24 different words, at most 200, each up to 40 characters. Leave empty to use the shared word list.
+          </p>
+        </details>
         <button class="btn btn-big" type="submit">
           Start a gameday
         </button>
