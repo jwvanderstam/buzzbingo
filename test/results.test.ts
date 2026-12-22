@@ -10,9 +10,33 @@ const bits = (...cells: number[]) => cells.reduce((m, i) => m | (1 << i), 1 << 1
 
 describe("computeResults", () => {
   const players: ResultPlayer[] = [
-    { id: "a", nickname: "Ann", card: card(["synergy", "pivot", "leverage"]), marks: bits(0, 1), markCount: 2, bingoAt: 500, removed: false },
-    { id: "b", nickname: "Ben", card: card(["pivot", "synergy", "leverage"]), marks: bits(0, 1, 2), markCount: 3, bingoAt: null, removed: false },
-    { id: "c", nickname: "Cat", card: card(["leverage", "synergy"]), marks: bits(1), markCount: 1, bingoAt: 300, removed: false },
+    {
+      id: "a",
+      nickname: "Ann",
+      card: card(["synergy", "pivot", "leverage"]),
+      marks: bits(0, 1),
+      markCount: 2,
+      bingoAt: 500,
+      removed: false,
+    },
+    {
+      id: "b",
+      nickname: "Ben",
+      card: card(["pivot", "synergy", "leverage"]),
+      marks: bits(0, 1, 2),
+      markCount: 3,
+      bingoAt: null,
+      removed: false,
+    },
+    {
+      id: "c",
+      nickname: "Cat",
+      card: card(["leverage", "synergy"]),
+      marks: bits(1),
+      markCount: 1,
+      bingoAt: 300,
+      removed: false,
+    },
     { id: "x", nickname: "Gone", card: card(["leverage"]), marks: bits(0), markCount: 1, bingoAt: 100, removed: true },
   ];
   const events = [

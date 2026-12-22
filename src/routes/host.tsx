@@ -44,7 +44,14 @@ host.get(`${GAMEDAY_PATH}/host/screen`, async (c) => {
   const g = await requireHost(c);
   if (g instanceof Response) return g;
   const joinUrl = gamedayUrl(c, g.id);
-  return c.html(<HostScreenPage state={{ gid: g.id, joinUrl }} code={g.join_code} qrSvg={qrSvg(joinUrl)} active={isActive(g, Date.now())} />);
+  return c.html(
+    <HostScreenPage
+      state={{ gid: g.id, joinUrl }}
+      code={g.join_code}
+      qrSvg={qrSvg(joinUrl)}
+      active={isActive(g, Date.now())}
+    />,
+  );
 });
 
 host.post(`${GAMEDAY_PATH}/host/end`, async (c) => {

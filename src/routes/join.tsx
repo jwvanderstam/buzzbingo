@@ -1,11 +1,19 @@
 import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
+import type { ErrorResponse, ResumeResponse } from "../contract";
 import { isActive } from "../domain/clock";
-import { clearGamedayCookie, COOKIE, currentPlayer, hasJoinOk, isHost, setGamedayCookie, setJoinOk } from "../http/auth";
+import {
+  COOKIE,
+  clearGamedayCookie,
+  currentPlayer,
+  hasJoinOk,
+  isHost,
+  setGamedayCookie,
+  setJoinOk,
+} from "../http/auth";
 import { clientKey } from "../http/client-key";
 import type { AppEnv } from "../http/context";
 import { codeSchema, firstError, formField, jsonField, nicknameSchema } from "../http/validate";
-import type { ErrorResponse, ResumeResponse } from "../contract";
 import { RATE_LIMITS } from "../limits";
 import { GameError } from "../services/errors";
 import { isHostToken } from "../services/gamedays";
@@ -51,7 +59,8 @@ join.post(`${GAMEDAY_PATH}/join`, async (c) => {
   if (!(await isHost(c, g)) && !(await hasJoinOk(c, g, now))) return c.redirect(`/g/${g.id}`, 303);
 
   const nickname = await formField(c.req, "nickname");
-  const refuse = (error: string, status: 400 | 409) => c.html(<NicknamePage gid={g.id} value={nickname} error={error} />, status);
+  const refuse = (error: string, status: 400 | 409) =>
+    c.html(<NicknamePage gid={g.id} value={nickname} error={error} />, status);
   const parsed = nicknameSchema.safeParse(nickname);
   if (!parsed.success) return refuse(firstError(parsed.error), 400);
   try {

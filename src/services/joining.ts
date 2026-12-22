@@ -18,7 +18,12 @@ export const isCodeLocked = (g: Pick<GamedayRow, "failed_code_attempts">) => g.f
  * lock is refused without saying whether it was right.
  */
 export async function checkJoinCode(
-  db: D1Database, gid: string, code: string, key: string, rule: RateLimitRule, now: number,
+  db: D1Database,
+  gid: string,
+  code: string,
+  key: string,
+  rule: RateLimitRule,
+  now: number,
 ): Promise<CodeResult> {
   const args = [gid, code, key, now - rule.windowMs, rule.limit];
   const [verdict] = await db.batch<{ ok: number; failed: number; recent: number }>([
@@ -32,7 +37,8 @@ export async function checkJoinCode(
   return v.ok ? "ok" : "wrong";
 }
 
-const nicknameTaken = () => new GameError("nickname_taken", "That nickname is taken in this gameday. Pick another one.");
+const nicknameTaken = () =>
+  new GameError("nickname_taken", "That nickname is taken in this gameday. Pick another one.");
 
 export async function joinGameday(db: D1Database, g: GamedayRow, nicknameInput: string, now: number) {
   const nickname = collapse(nicknameInput);

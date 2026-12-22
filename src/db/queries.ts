@@ -47,8 +47,7 @@ export const Q = {
   updateMarks: `UPDATE players SET marks = ?3, mark_count = ?4, taps = taps + 1,
       first_bingo_at = COALESCE(first_bingo_at, ?5), first_bingo_line = COALESCE(first_bingo_line, ?6)
     WHERE id = ?1 AND marks = ?2 AND gameday_id = ?7 AND removed_at IS NULL AND taps < ${MAX_TAPS} AND ${ACTIVE_GAMEDAY("?7", "?8")}`,
-  playersOfGameday:
-    "SELECT id, nickname, mark_count, first_bingo_at, removed_at FROM players WHERE gameday_id = ?1",
+  playersOfGameday: "SELECT id, nickname, mark_count, first_bingo_at, removed_at FROM players WHERE gameday_id = ?1",
   playersForResults:
     "SELECT id, nickname, card_json, marks, mark_count, first_bingo_at, removed_at FROM players WHERE gameday_id = ?1",
   removePlayer: `UPDATE players SET removed_at = ?3

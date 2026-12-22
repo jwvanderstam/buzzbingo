@@ -38,7 +38,9 @@ describe("code structure", () => {
   });
 
   it("only services run SQL", () => {
-    const outside = sources.filter(({ path, code }) => layerOf(path) !== "services" && /\.(prepare|batch)\(/.test(code));
+    const outside = sources.filter(
+      ({ path, code }) => layerOf(path) !== "services" && /\.(prepare|batch)\(/.test(code),
+    );
     expect(outside.map((f) => f.path)).toEqual([]);
   });
 });

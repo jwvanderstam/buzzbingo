@@ -17,7 +17,8 @@ landing.get("/", (c) => c.html(<LandingPage />));
 landing.post("/gamedays", async (c) => {
   const now = Date.now();
   const words = await formField(c.req, "words");
-  const refuse = (error: string, status: 400 | 429 | 503) => c.html(<LandingPage error={error} words={words} />, status);
+  const refuse = (error: string, status: 400 | 429 | 503) =>
+    c.html(<LandingPage error={error} words={words} />, status);
 
   // Validate before rate limiting, so fixing a typo in the list doesn't use up the hourly quota.
   const custom = parseCustomWords(words);

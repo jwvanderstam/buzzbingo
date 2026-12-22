@@ -1,9 +1,9 @@
 import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { app } from "../src/app";
+import { clientNetwork } from "../src/lib/ip";
 import { BODY_MAX, MAX_PLAYERS, MAX_TAPS } from "../src/limits";
 import { purge } from "../src/services/housekeeping";
-import { clientNetwork } from "../src/lib/ip";
 import { Browser, join, mark, newGameday, ORIGIN, seedWords, state } from "./helpers";
 
 beforeAll(() => seedWords());
@@ -38,14 +38,18 @@ describe("limits hold under parallel requests", () => {
   it("parallel word suggestions from one player stop at 5", async () => {
     const { gid, code } = await newGameday();
     const a = await join(gid, code, "Ann");
-    const res = await Promise.all(Array.from({ length: 20 }, (_, i) => a.req(`/g/${gid}/api/words`, { json: { text: `burst ${i}` } })));
+    const res = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => a.req(`/g/${gid}/api/words`, { json: { text: `burst ${i}` } })),
+    );
     expect(res.filter((r) => r.status === 201).length).toBe(5);
   });
 
   it("a full office typing the right code at once all get in, also after a few typos", async () => {
     const { gid, code } = await newGameday();
     for (const c of wrongCodes(code, 4)) await new Browser("192.0.2.1").req(`/g/${gid}/code`, { form: { code: c } });
-    const res = await Promise.all(Array.from({ length: 40 }, () => new Browser("192.0.2.1").req(`/g/${gid}/code`, { form: { code } })));
+    const res = await Promise.all(
+      Array.from({ length: 40 }, () => new Browser("192.0.2.1").req(`/g/${gid}/code`, { form: { code } })),
+    );
     expect(res.every((r) => r.status === 303)).toBe(true);
   });
 });
@@ -96,7 +100,9 @@ describe("caps on stored data", () => {
   it("stops a player at the tap limit without touching the card", async () => {
     const { gid, code } = await newGameday();
     const a = await join(gid, code, "Ann");
-    await env.DB.prepare("UPDATE players SET taps = ?2 WHERE gameday_id = ?1").bind(gid, MAX_TAPS - 1).run();
+    await env.DB.prepare("UPDATE players SET taps = ?2 WHERE gameday_id = ?1")
+      .bind(gid, MAX_TAPS - 1)
+      .run();
     expect((await mark(a, gid, 0)).status).toBe(200);
     expect((await mark(a, gid, 1)).status).toBe(429);
     expect((await state(a, gid)).body.me.markCount).toBe(1);
@@ -109,7 +115,10 @@ describe("caps on stored data", () => {
 
   it("answers a malformed form with a 4xx, not a crash", async () => {
     const { gid } = await newGameday();
-    const res = await new Browser().req(`/g/${gid}/code`, { method: "POST", headers: { "content-type": "multipart/form-data" } });
+    const res = await new Browser().req(`/g/${gid}/code`, {
+      method: "POST",
+      headers: { "content-type": "multipart/form-data" },
+    });
     expect(res.status).toBe(400);
   });
 });
@@ -131,7 +140,9 @@ describe("join proof and removal", () => {
     const a = await join(gid, code, "Ann");
     const b = await join(gid, code, "Ben");
     await mark(b, gid, 0);
-    const pid = (await env.DB.prepare("SELECT id FROM players WHERE gameday_id = ?1 AND nickname = 'Ann'").bind(gid).first<any>()).id;
+    const pid = (
+      await env.DB.prepare("SELECT id FROM players WHERE gameday_id = ?1 AND nickname = 'Ann'").bind(gid).first<any>()
+    ).id;
     await host.req(`/g/${gid}/host/players/${pid}/remove`, { form: {} });
     const { body } = await state(a, gid);
     expect(body).toMatchObject({ me: { removed: true }, leaderboard: [], feed: [] });
@@ -169,12 +180,14 @@ describe("admin session", () => {
     return { b, setCookie: res.headers.get("set-cookie")! };
   };
   const cookieHeader = (b: Browser) => ({ cookie: `__Host-admin=${b.cookie("__Host-admin")}` });
-  const isIn = async (headers: Record<string, string>) => (await (await new Browser().req("/admin", { headers })).text()).includes("Word pool");
+  const isIn = async (headers: Record<string, string>) =>
+    (await (await new Browser().req("/admin", { headers })).text()).includes("Word pool");
 
   it("uses a locked-down cookie that says nothing about the token", async () => {
     const { b, setCookie } = await login();
     expect(setCookie).toMatch(/^__Host-admin=[A-Za-z0-9_-]{22};/);
-    for (const attr of ["HttpOnly", "Secure", "SameSite=Strict", "Path=/", "Max-Age=43200"]) expect(setCookie).toContain(attr);
+    for (const attr of ["HttpOnly", "Secure", "SameSite=Strict", "Path=/", "Max-Age=43200"])
+      expect(setCookie).toContain(attr);
     const stored = await env.DB.prepare("SELECT token_hash FROM admin_sessions").all<{ token_hash: string }>();
     expect(stored.results.map((r) => r.token_hash)).not.toContain(b.cookie("__Host-admin"));
   });
@@ -190,7 +203,11 @@ describe("admin session", () => {
   it("expires on the server, and rotating ADMIN_TOKEN ends every session", async () => {
     const { b } = await login();
     const headers = cookieHeader(b);
-    const rotated = await app.request(`${ORIGIN}/admin`, { headers }, { ...env, ADMIN_TOKEN: "a-completely-different-admin-token" });
+    const rotated = await app.request(
+      `${ORIGIN}/admin`,
+      { headers },
+      { ...env, ADMIN_TOKEN: "a-completely-different-admin-token" },
+    );
     expect(await rotated.text()).toContain("Admin token");
     await env.DB.prepare("UPDATE admin_sessions SET expires_at = 1").run();
     expect(await isIn(headers)).toBe(false);
@@ -209,13 +226,21 @@ describe("configuration", () => {
   it("fails closed when a secret is missing", async () => {
     const { gid, code } = await newGameday();
     const post = (path: string, body: string, e: object) =>
-      app.request(ORIGIN + path, { method: "POST", body: new URLSearchParams(body), headers: { origin: ORIGIN } }, { ...env, RL_NETWORK: undefined, ...e });
+      app.request(
+        ORIGIN + path,
+        { method: "POST", body: new URLSearchParams(body), headers: { origin: ORIGIN } },
+        { ...env, RL_NETWORK: undefined, ...e },
+      );
     expect((await post(`/g/${gid}/code`, `code=${code}`, { SESSION_SECRET: undefined })).status).toBe(500);
     expect((await post("/admin/login", "token=", { ADMIN_TOKEN: "" })).status).toBe(401);
   });
 
   it("flood brake answers 429 before touching the database", async () => {
-    const res = await app.request(`${ORIGIN}/`, {}, { ...env, DB: undefined, RL_NETWORK: { limit: async () => ({ success: false }) } } as any);
+    const res = await app.request(`${ORIGIN}/`, {}, {
+      ...env,
+      DB: undefined,
+      RL_NETWORK: { limit: async () => ({ success: false }) },
+    } as any);
     expect(res.status).toBe(429);
     expect(res.headers.get("retry-after")).toBe("60");
     expect(res.headers.get("content-security-policy")).toContain("default-src 'none'");
@@ -237,11 +262,22 @@ describe("housekeeping", () => {
     const now = Date.now();
     const old = now - 31 * 24 * 60 * 60 * 1000;
     const add = (text: string, at: number) =>
-      env.DB.prepare("INSERT INTO words (text, text_norm, status, submitted_by, created_at) VALUES (?1, ?1, 'pending', 'Ann', ?2)").bind(text, at);
-    await env.DB.batch([add("old one", old), add("new one", now), env.DB.prepare("INSERT INTO admin_sessions VALUES ('gone', ?1)").bind(now - 1)]);
+      env.DB.prepare(
+        "INSERT INTO words (text, text_norm, status, submitted_by, created_at) VALUES (?1, ?1, 'pending', 'Ann', ?2)",
+      ).bind(text, at);
+    await env.DB.batch([
+      add("old one", old),
+      add("new one", now),
+      env.DB.prepare("INSERT INTO admin_sessions VALUES ('gone', ?1)").bind(now - 1),
+    ]);
     await purge(env.DB, now);
-    const { results } = await env.DB.prepare("SELECT text, submitted_by FROM words WHERE text IN ('old one', 'new one') ORDER BY text").all();
-    expect(results).toEqual([{ text: "new one", submitted_by: "Ann" }, { text: "old one", submitted_by: null }]);
+    const { results } = await env.DB.prepare(
+      "SELECT text, submitted_by FROM words WHERE text IN ('old one', 'new one') ORDER BY text",
+    ).all();
+    expect(results).toEqual([
+      { text: "new one", submitted_by: "Ann" },
+      { text: "old one", submitted_by: null },
+    ]);
     expect(await env.DB.prepare("SELECT 1 FROM admin_sessions WHERE token_hash = 'gone'").first()).toBeNull();
   });
 });

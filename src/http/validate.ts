@@ -12,7 +12,9 @@ const textSchema = (max: number, whenEmpty: string) =>
   z
     .string()
     .transform(collapse)
-    .pipe(z.string().min(1, whenEmpty).max(max, `Use at most ${max} characters.`).refine(cleanText, "Invalid characters."));
+    .pipe(
+      z.string().min(1, whenEmpty).max(max, `Use at most ${max} characters.`).refine(cleanText, "Invalid characters."),
+    );
 
 export const nicknameSchema = textSchema(NICK_MAX, "Enter a nickname.");
 export const wordSchema = textSchema(WORD_MAX, "Enter a word.");
@@ -23,7 +25,8 @@ export const wordSchema = textSchema(WORD_MAX, "Enter a word.");
  * shared pool" and yields `words: null`.
  */
 export function parseCustomWords(input: string): { ok: true; words: string[] | null } | { ok: false; error: string } {
-  if (input.length > CUSTOM_WORDS_INPUT_MAX) return { ok: false, error: `That list is too long. Use at most ${CUSTOM_WORDS_MAX} short words.` };
+  if (input.length > CUSTOM_WORDS_INPUT_MAX)
+    return { ok: false, error: `That list is too long. Use at most ${CUSTOM_WORDS_MAX} short words.` };
   const lines = input.split(/\r?\n/).filter((l) => collapse(l) !== "");
   if (lines.length === 0) return { ok: true, words: null };
   const seen = new Set<string>();
@@ -39,14 +42,21 @@ export function parseCustomWords(input: string): { ok: true; words: string[] | n
     seen.add(key);
     words.push(r.data);
   }
-  if (words.length > CUSTOM_WORDS_MAX) return { ok: false, error: `Use at most ${CUSTOM_WORDS_MAX} words (you entered ${words.length}).` };
+  if (words.length > CUSTOM_WORDS_MAX)
+    return { ok: false, error: `Use at most ${CUSTOM_WORDS_MAX} words (you entered ${words.length}).` };
   if (words.length < WORDS_PER_CARD) {
-    return { ok: false, error: `A card needs ${WORDS_PER_CARD} different words. You entered ${words.length}; add ${WORDS_PER_CARD - words.length} more, or clear the list to use the shared words.` };
+    return {
+      ok: false,
+      error: `A card needs ${WORDS_PER_CARD} different words. You entered ${words.length}; add ${WORDS_PER_CARD - words.length} more, or clear the list to use the shared words.`,
+    };
   }
   return { ok: true, words };
 }
 
-export const codeSchema = z.string().trim().regex(/^\d{4}$/, "The code is 4 digits.");
+export const codeSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{4}$/, "The code is 4 digits.");
 
 export const markSchema = z.object({ cell: z.number().refine(isValidCell), marked: z.boolean() });
 

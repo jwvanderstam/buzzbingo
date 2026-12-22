@@ -26,7 +26,7 @@ export function celebrate() {
   box.append(...Array.from({ length: CONFETTI }, (_, i) => confetti(COLOURS[i % COLOURS.length]!)));
   const close = () => {
     box.hidden = true;
-    box.querySelectorAll(".confetti").forEach((n) => n.remove());
+    for (const piece of box.querySelectorAll(".confetti")) piece.remove();
   };
   box.onclick = close;
   setTimeout(close, CELEBRATE_MS);

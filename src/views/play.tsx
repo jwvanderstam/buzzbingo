@@ -33,6 +33,7 @@ export function PlayPage(props: { state: PlayState; card: string[]; active: bool
         </header>
         <main class="panels">
           <section id="panel-card" class="panel panel-card" role="tabpanel" aria-labelledby="tab-card">
+            {/* biome-ignore lint/a11y/useSemanticElements: a fieldset is for form fields, and lays out differently */}
             <div class="card" role="group" aria-label="Your bingo card">
               {card.map((word, i) =>
                 i === FREE_INDEX ? (
@@ -40,7 +41,13 @@ export function PlayPage(props: { state: PlayState; card: string[]; active: bool
                     <span>{FREE}</span>
                   </button>
                 ) : (
-                  <button type="button" class="cell" data-cell={i} aria-pressed={isMarked(state.marks, i) ? "true" : "false"} disabled={!active}>
+                  <button
+                    type="button"
+                    class="cell"
+                    data-cell={i}
+                    aria-pressed={isMarked(state.marks, i) ? "true" : "false"}
+                    disabled={!active}
+                  >
                     <span>{word}</span>
                   </button>
                 ),
@@ -69,7 +76,7 @@ export function PlayPage(props: { state: PlayState; card: string[]; active: bool
             <p class="muted">Suggestions are reviewed before they show up in new gamedays.</p>
           </section>
         </main>
-        <nav class="tabs" role="tablist" aria-label="Sections">
+        <div class="tabs" role="tablist" aria-label="Sections">
           <button type="button" id="tab-card" role="tab" aria-selected="true" aria-controls="panel-card">
             Card
           </button>
@@ -79,7 +86,7 @@ export function PlayPage(props: { state: PlayState; card: string[]; active: bool
           <button type="button" id="tab-suggest" role="tab" aria-selected="false" aria-controls="panel-suggest">
             Suggest
           </button>
-        </nav>
+        </div>
         <div id="celebrate" class="celebrate" hidden>
           <img class="mascot" src="/img/mascot.svg" alt="" width="192" height="218" />
           <p class="burst">BINGO!</p>

@@ -10,7 +10,12 @@ export async function approvedWords(db: D1Database): Promise<string[]> {
 }
 
 /** Queue a player's suggestion for review. "full": too many suggestions are waiting already. */
-export async function suggestWord(db: D1Database, text: string, nickname: string, now: number): Promise<"pending" | "exists" | "full"> {
+export async function suggestWord(
+  db: D1Database,
+  text: string,
+  nickname: string,
+  now: number,
+): Promise<"pending" | "exists" | "full"> {
   const key = normKey(text);
   const res = await db.prepare(Q.insertPendingWord).bind(text, key, nickname, now).run();
   if (res.meta.changes === 1) return "pending";
@@ -30,7 +35,12 @@ export async function listWords(db: D1Database, status: WordStatus) {
   };
 }
 
-export async function applyToWords(db: D1Database, ids: readonly number[], action: WordAction, now: number): Promise<void> {
+export async function applyToWords(
+  db: D1Database,
+  ids: readonly number[],
+  action: WordAction,
+  now: number,
+): Promise<void> {
   await db.batch(
     ids.map((id) =>
       action === "delete"

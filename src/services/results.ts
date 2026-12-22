@@ -3,7 +3,10 @@ import type { EventRow, GamedayRow, PlayerRow } from "../db/rows";
 import { computeResults, type GamedayResults } from "../domain/results";
 import { RESULTS_EVENT_CAP } from "../limits";
 
-type ResultPlayerRow = Pick<PlayerRow, "id" | "nickname" | "card_json" | "marks" | "mark_count" | "first_bingo_at" | "removed_at">;
+type ResultPlayerRow = Pick<
+  PlayerRow,
+  "id" | "nickname" | "card_json" | "marks" | "mark_count" | "first_bingo_at" | "removed_at"
+>;
 type ResultEventRow = Pick<EventRow, "player_id" | "type" | "word" | "at">;
 
 /**
@@ -12,7 +15,10 @@ type ResultEventRow = Pick<EventRow, "player_id" | "type" | "word" | "at">;
  * chart come from the event log, which is capped.
  */
 export async function gamedayResults(
-  db: D1Database, g: GamedayRow, now: number, cap = RESULTS_EVENT_CAP,
+  db: D1Database,
+  g: GamedayRow,
+  now: number,
+  cap = RESULTS_EVENT_CAP,
 ): Promise<GamedayResults> {
   const [playerRows, eventRows] = await db.batch([
     db.prepare(Q.playersForResults).bind(g.id),

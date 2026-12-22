@@ -46,7 +46,11 @@ export function AdminWordsPage(props: {
           The admin token is short enough to guess. Replace the ADMIN_TOKEN secret with a long random one.
         </p>
       )}
-      {props.message && <p class="notice" role="status">{props.message}</p>}
+      {props.message && (
+        <p class="notice" role="status">
+          {props.message}
+        </p>
+      )}
       <ErrorNote text={props.error} />
       <form id="bulk" method="post" action="/admin/words/bulk">
         <input type="hidden" name="status" value={props.status} />
@@ -60,7 +64,13 @@ export function AdminWordsPage(props: {
           <button class="btn btn-small" name="action" value="reject" type="submit">
             Reject
           </button>
-          <button class="btn btn-small btn-danger" name="action" value="delete" type="submit" data-confirm="Delete the selected words?">
+          <button
+            class="btn btn-small btn-danger"
+            name="action"
+            value="delete"
+            type="submit"
+            data-confirm="Delete the selected words?"
+          >
             Delete
           </button>
         </div>

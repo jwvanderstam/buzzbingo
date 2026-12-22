@@ -25,10 +25,12 @@ export function HostPage(props: {
           </button>
         </div>
         <p class="code-label">Code</p>
-        <p class="code" aria-label={`Join code ${props.code.split("").join(" ")}`}>
+        <p class="code" role="img" aria-label={`Join code ${props.code.split("").join(" ")}`}>
           {props.code}
         </p>
-        {props.locked && <p class="error">Code entry is locked after too many wrong attempts. Regenerate the code to unlock.</p>}
+        {props.locked && (
+          <p class="error">Code entry is locked after too many wrong attempts. Regenerate the code to unlock.</p>
+        )}
         <div class="qr" role="img" aria-label="QR code for the link">
           {raw(props.qrSvg)}
         </div>
@@ -58,7 +60,12 @@ export function HostPage(props: {
               New join code
             </button>
           </form>
-          <form method="post" action={`/g/${props.gid}/host/end`} class="inline" data-confirm="End the game for everyone now?">
+          <form
+            method="post"
+            action={`/g/${props.gid}/host/end`}
+            class="inline"
+            data-confirm="End the game for everyone now?"
+          >
             <button class="btn btn-danger" type="submit">
               End game now
             </button>
@@ -75,7 +82,12 @@ export function HostPage(props: {
                 <span class="muted"> removed</span>
               ) : (
                 props.active && (
-                  <form method="post" action={`/g/${props.gid}/host/players/${p.id}/remove`} class="inline" data-confirm={`Remove ${p.nickname}?`}>
+                  <form
+                    method="post"
+                    action={`/g/${props.gid}/host/players/${p.id}/remove`}
+                    class="inline"
+                    data-confirm={`Remove ${p.nickname}?`}
+                  >
                     <button class="btn btn-small" type="submit">
                       Remove
                     </button>

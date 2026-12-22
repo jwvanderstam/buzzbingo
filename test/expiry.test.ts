@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
-import { Browser, expire, join, mark, newGameday, seedWords, state } from "./helpers";
 import { purge } from "../src/services/housekeeping";
+import { Browser, expire, join, mark, newGameday, seedWords, state } from "./helpers";
 
 beforeAll(() => seedWords());
 
@@ -49,7 +49,9 @@ describe("expiry (enforced per request, no cron)", () => {
     const { gid, code } = await newGameday();
     const a = await join(gid, code, "Ann");
     await mark(a, gid, 0);
-    await env.DB.prepare("UPDATE gamedays SET created_at = ?2 WHERE id = ?1").bind(gid, Date.now() - 31 * 86400000).run();
+    await env.DB.prepare("UPDATE gamedays SET created_at = ?2 WHERE id = ?1")
+      .bind(gid, Date.now() - 31 * 86400000)
+      .run();
     const { gid: keep } = await newGameday();
     await purge(env.DB, Date.now());
     expect(await env.DB.prepare("SELECT 1 FROM gamedays WHERE id = ?1").bind(gid).first()).toBeNull();

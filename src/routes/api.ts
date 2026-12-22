@@ -102,7 +102,8 @@ api.post(`${API_PATH}/mark`, async (c) => {
       newBingo,
     } satisfies MarkResponse);
   } catch (e) {
-    if (e instanceof GameError) return c.json({ error: e.message, code: e.code } satisfies ErrorResponse, GAME_ERROR_STATUS[e.code]);
+    if (e instanceof GameError)
+      return c.json({ error: e.message, code: e.code } satisfies ErrorResponse, GAME_ERROR_STATUS[e.code]);
     throw e;
   }
 });
@@ -124,7 +125,10 @@ api.post(`${API_PATH}/words`, async (c) => {
   const word = parsed.data;
   switch (await suggestWord(c.env.DB, word, me.nickname, now)) {
     case "pending":
-      return c.json({ status: "pending", message: `Thanks! "${word}" is waiting for review.` } satisfies SuggestResponse, 201);
+      return c.json(
+        { status: "pending", message: `Thanks! "${word}" is waiting for review.` } satisfies SuggestResponse,
+        201,
+      );
     case "exists":
       return c.json({ status: "exists", message: `"${word}" is already known.` } satisfies SuggestResponse);
     case "full":

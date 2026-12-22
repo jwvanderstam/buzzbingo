@@ -33,7 +33,15 @@ export function NicknamePage(props: { gid: string; error?: string; value?: strin
       <h1>Pick a nickname</h1>
       <form method="post" action={`/g/${props.gid}/join`}>
         <label for="nickname">Nickname (1–{NICK_MAX} characters)</label>
-        <input id="nickname" name="nickname" maxlength={NICK_MAX} required autofocus autocomplete="nickname" value={props.value} />
+        <input
+          id="nickname"
+          name="nickname"
+          maxlength={NICK_MAX}
+          required
+          autofocus
+          autocomplete="nickname"
+          value={props.value}
+        />
         <ErrorNote text={props.error} />
         <button class="btn btn-big" type="submit">
           Get my card
@@ -48,8 +56,8 @@ export function WelcomePage(props: { gid: string; nickname: string; resumeUrl: s
     <Page title="You're in" script="forms">
       <h1>You're in, {props.nickname}!</h1>
       <p>
-        Save this personal link. If this browser forgets you, it is the only way back to your card. Don't share it: anyone with it can
-        play as you.
+        Save this personal link. If this browser forgets you, it is the only way back to your card. Don't share it:
+        anyone with it can play as you.
       </p>
       <div class="copy-row">
         <input id="resume-link" readonly value={props.resumeUrl} />

@@ -15,7 +15,8 @@ export async function setMark(db: D1Database, player: PlayerRow, cell: number, m
   let p = player;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     if (p.removed_at !== null) throw new GameError("removed", "You were removed from this gameday.");
-    if (p.taps >= MAX_TAPS) throw new GameError("tap_limit", "That's a lot of tapping. You've reached the limit for this gameday.");
+    if (p.taps >= MAX_TAPS)
+      throw new GameError("tap_limit", "That's a lot of tapping. You've reached the limit for this gameday.");
     const marks = setCell(p.marks, cell, marked);
     if (marks === p.marks) {
       await assertActive(db, p.gameday_id, now);
@@ -53,12 +54,28 @@ function withMarks(p: PlayerRow, marks: number, now: number): PlayerRow {
 async function saveMarks(db: D1Database, before: PlayerRow, after: PlayerRow, now: number): Promise<boolean> {
   const res = await db
     .prepare(Q.updateMarks)
-    .bind(before.id, before.marks, after.marks, after.mark_count, after.first_bingo_at, after.first_bingo_line, before.gameday_id, now)
+    .bind(
+      before.id,
+      before.marks,
+      after.marks,
+      after.mark_count,
+      after.first_bingo_at,
+      after.first_bingo_line,
+      before.gameday_id,
+      now,
+    )
     .run();
   return res.meta.changes === 1;
 }
 
-async function logTap(db: D1Database, p: PlayerRow, cell: number, marked: boolean, newBingo: boolean, now: number): Promise<void> {
+async function logTap(
+  db: D1Database,
+  p: PlayerRow,
+  cell: number,
+  marked: boolean,
+  newBingo: boolean,
+  now: number,
+): Promise<void> {
   const word = (JSON.parse(p.card_json) as string[])[cell] ?? null;
   const event = db.prepare(Q.insertEvent);
   await db.batch([

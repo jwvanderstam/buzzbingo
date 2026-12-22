@@ -16,8 +16,8 @@ export function ResultsPage(props: { gid: string; results: GamedayResults; start
         <h2 id="timeline">Timeline</h2>
         {r.partial && (
           <p class="notice">
-            Busy game! The timeline and chart only cover the first part of the game. The leaderboard and buzzword counts above are
-            complete.
+            Busy game! The timeline and chart only cover the first part of the game. The leaderboard and buzzword counts
+            above are complete.
           </p>
         )}
         <Timeline entries={r.timeline} startedAt={props.startedAt} />
@@ -44,7 +44,8 @@ function MostHeard(props: { words: WordStat[] }) {
         <>
           <p class="hero-word">{top.word}</p>
           <p class="muted">
-            Tapped by {top.heardBy} of the {top.onCards} {top.onCards === 1 ? "player" : "players"} who had it on their card.
+            Tapped by {top.heardBy} of the {top.onCards} {top.onCards === 1 ? "player" : "players"} who had it on their
+            card.
           </p>
         </>
       ) : (
@@ -54,7 +55,10 @@ function MostHeard(props: { words: WordStat[] }) {
         <ol class="word-rank" start={2}>
           {rest.slice(0, 4).map((w) => (
             <li>
-              {w.word} <span class="muted">({w.heardBy} of {w.onCards})</span>
+              {w.word}{" "}
+              <span class="muted">
+                ({w.heardBy} of {w.onCards})
+              </span>
             </li>
           ))}
         </ol>
@@ -142,7 +146,13 @@ function ActivityChart({ activity }: { activity: Activity }) {
         {activity.buckets.map((n, i) => {
           const h = n === 0 ? 0 : Math.max(2, (n / max) * (height - 2));
           return (
-            <rect x={(i * step + 0.5).toFixed(2)} y={(height - h).toFixed(2)} width={(step - 1).toFixed(2)} height={h.toFixed(2)} rx="1">
+            <rect
+              x={(i * step + 0.5).toFixed(2)}
+              y={(height - h).toFixed(2)}
+              width={(step - 1).toFixed(2)}
+              height={h.toFixed(2)}
+              rx="1"
+            >
               <title>{`${n} ${n === 1 ? "tap" : "taps"}`}</title>
             </rect>
           );

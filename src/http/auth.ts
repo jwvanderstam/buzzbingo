@@ -14,7 +14,13 @@ type GamedayCookie = typeof COOKIE.player | typeof COOKIE.host | typeof COOKIE.j
 const GAMEDAY_COOKIE_TTL_SEC = 31 * 24 * 60 * 60;
 const gamedayCookie = (gid: string) => ({ httpOnly: true, secure: true, sameSite: "Lax", path: `/g/${gid}` }) as const;
 
-export function setGamedayCookie(c: Ctx, name: GamedayCookie, value: string, gid: string, maxAge = GAMEDAY_COOKIE_TTL_SEC) {
+export function setGamedayCookie(
+  c: Ctx,
+  name: GamedayCookie,
+  value: string,
+  gid: string,
+  maxAge = GAMEDAY_COOKIE_TTL_SEC,
+) {
   setCookie(c, name, value, { ...gamedayCookie(gid), maxAge });
 }
 export function clearGamedayCookie(c: Ctx, name: GamedayCookie, gid: string) {

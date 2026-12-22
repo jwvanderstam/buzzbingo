@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
-import { describe, beforeAll, expect, it } from "vitest";
-import { gamedayResults } from "../src/services/results";
+import { beforeAll, describe, expect, it } from "vitest";
 import type { GamedayRow } from "../src/db/rows";
+import { gamedayResults } from "../src/services/results";
 import { Browser, cardOf, join, mark, newGameday, seedWords } from "./helpers";
 
 beforeAll(() => seedWords());

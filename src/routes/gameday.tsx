@@ -12,15 +12,27 @@ export const loadGameday = (c: Ctx) => getGameday(c.env.DB, gamedayId(c));
 export const gamedayUrl = (c: Ctx, gid: string) => `${new URL(c.req.url).origin}/g/${gid}`;
 
 export const notFound = (c: Ctx) =>
-  c.html(<Message title="Not found" text="This gameday doesn't exist (or was cleaned up after 30 days)." link={{ href: "/", label: "Start a new one" }} />, 404);
-export const ended = (c: Ctx) => c.html(<Message title="Game over" text="This gameday has ended, so no one can join anymore." />, 410);
+  c.html(
+    <Message
+      title="Not found"
+      text="This gameday doesn't exist (or was cleaned up after 30 days)."
+      link={{ href: "/", label: "Start a new one" }}
+    />,
+    404,
+  );
+export const ended = (c: Ctx) =>
+  c.html(<Message title="Game over" text="This gameday has ended, so no one can join anymore." />, 410);
 export const locked = (c: Ctx) =>
-  c.html(<Message title="Locked" text="Joining is locked after too many wrong codes. Ask the host for a new code." />, 423);
+  c.html(
+    <Message title="Locked" text="Joining is locked after too many wrong codes. Ask the host for a new code." />,
+    423,
+  );
 
 /** The gameday if the caller is its host, otherwise the refusal to send back. */
 export async function requireHost(c: Ctx): Promise<GamedayRow | Response> {
   const g = await loadGameday(c);
   if (!g) return notFound(c);
-  if (!(await isHost(c, g))) return c.html(<Message title="Host only" text="Only the host of this gameday can open this page." />, 403);
+  if (!(await isHost(c, g)))
+    return c.html(<Message title="Host only" text="Only the host of this gameday can open this page." />, 403);
   return g;
 }

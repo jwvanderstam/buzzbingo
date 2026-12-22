@@ -20,7 +20,10 @@ const isWordAction = (s: unknown): s is WordAction => typeof s === "string" && O
 const asStatus = (s: unknown): WordStatus => WORD_STATUSES.find((status) => status === s) ?? "pending";
 
 async function wordsPage(
-  c: Ctx, status: WordStatus, note: { message?: string; error?: string } = {}, code: 200 | 400 | 409 = 200,
+  c: Ctx,
+  status: WordStatus,
+  note: { message?: string; error?: string } = {},
+  code: 200 | 400 | 409 = 200,
 ) {
   const { words, counts } = await listWords(c.env.DB, status);
   const weakToken = c.env.ADMIN_TOKEN.length < MIN_ADMIN_TOKEN;

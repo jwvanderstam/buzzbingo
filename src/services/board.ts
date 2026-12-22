@@ -21,6 +21,12 @@ export async function boardState(db: D1Database, gid: string, after: number): Pr
         .filter((p) => p.removed_at === null)
         .map((p) => ({ id: p.id, nickname: p.nickname, markCount: p.mark_count, bingoAt: p.first_bingo_at })),
     ),
-    feed: events.map((e) => ({ id: e.id, nickname: names.get(e.player_id) ?? "?", type: e.type, word: e.word, at: e.at })),
+    feed: events.map((e) => ({
+      id: e.id,
+      nickname: names.get(e.player_id) ?? "?",
+      type: e.type,
+      word: e.word,
+      at: e.at,
+    })),
   };
 }

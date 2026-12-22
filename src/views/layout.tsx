@@ -6,15 +6,15 @@ export function Layout(props: { title: string; bodyClass?: string; script?: stri
     <>
       {raw("<!DOCTYPE html>")}
       <html lang="en">
-      <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <meta name="theme-color" content="#14100a" />
-        <title>{props.title}</title>
-        <link rel="stylesheet" href="/css/app.css" />
-        {props.script && <script type="module" src={`/js/${props.script}.js`} />}
-      </head>
-      <body class={props.bodyClass}>{props.children}</body>
+        <head>
+          <meta charset="utf-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+          <meta name="theme-color" content="#14100a" />
+          <title>{props.title}</title>
+          <link rel="stylesheet" href="/css/app.css" />
+          {props.script && <script type="module" src={`/js/${props.script}.js`} />}
+        </head>
+        <body class={props.bodyClass}>{props.children}</body>
       </html>
     </>
   );

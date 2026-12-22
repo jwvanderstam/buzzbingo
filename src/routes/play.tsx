@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { GamedayRow, PlayerRow } from "../db/rows";
 import { isActive } from "../domain/clock";
-import { clearGamedayCookie, COOKIE, currentPlayer, hasJoinOk, isHost } from "../http/auth";
+import { COOKIE, clearGamedayCookie, currentPlayer, hasJoinOk, isHost } from "../http/auth";
 import type { AppEnv, Ctx } from "../http/context";
 import { isCodeLocked } from "../services/joining";
 import { gamedayResults } from "../services/results";
@@ -56,12 +56,17 @@ play.get(`${GAMEDAY_PATH}/results`, async (c) => {
   const host = await isHost(c, g);
   const player = host ? null : await currentPlayer(c, g.id);
   if (!host && (!player || player.removed_at !== null)) {
-    return c.html(<Message title="Players only" text="Results are visible to the host and the players of this gameday." />, 403);
+    return c.html(
+      <Message title="Players only" text="Results are visible to the host and the players of this gameday." />,
+      403,
+    );
   }
   const now = Date.now();
   if (isActive(g, now)) {
     const back = { href: host ? `/g/${g.id}/host` : `/g/${g.id}`, label: "Back to the game" };
     return c.html(<Message title="Still playing" text="Results appear when the game ends." link={back} />, 409);
   }
-  return c.html(<ResultsPage gid={g.id} results={await gamedayResults(c.env.DB, g, now)} startedAt={g.created_at} isHost={host} />);
+  return c.html(
+    <ResultsPage gid={g.id} results={await gamedayResults(c.env.DB, g, now)} startedAt={g.created_at} isHost={host} />,
+  );
 });

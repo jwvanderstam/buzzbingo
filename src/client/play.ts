@@ -32,7 +32,7 @@ function render() {
   // A gameday that runs out its 24 h doesn't bump the version, so the page ends it locally.
   if (Date.now() >= endsAt) active = false;
   const winning = new Set(completedLines(marks).flatMap((line) => LINES[line]!));
-  cells.forEach((cell, i) => cell.classList.toggle("win", winning.has(i)));
+  for (const [i, cell] of cells.entries()) cell.classList.toggle("win", winning.has(i));
   for (const cell of wordCells) {
     cell.setAttribute("aria-pressed", String(isMarked(marks, Number(cell.dataset.cell))));
     cell.disabled = !active;
