@@ -6,7 +6,7 @@ import { allow, LIMITS } from "../lib/ratelimit";
 import { normKey } from "../lib/normalize";
 import { safeEqual, sha256Hex } from "../lib/tokens";
 import { AdminLoginPage, AdminWordsPage } from "../views/pages";
-import { firstError, formField, wordSchema } from "./validate";
+import { firstError, formField, readForm, wordSchema } from "./validate";
 
 export const admin = new Hono<{ Bindings: Env }>();
 
@@ -29,12 +29,21 @@ async function renderWords(c: Ctx, status: Status, extra: { message?: string; er
     c.env.DB.prepare(Q.wordCounts),
   ]);
   const countMap = Object.fromEntries((counts!.results as { status: string; n: number }[]).map((r) => [r.status, r.n]));
-  return c.html(<AdminWordsPage status={status} words={words!.results as WordRow[]} counts={countMap} {...extra} />, code);
+  return c.html(<AdminWordsPage status={status} words={words!.results as WordRow[]} counts={countMap} weakToken={c.env.ADMIN_TOKEN.length < MIN_ADMIN_TOKEN} {...extra} />, code);
 }
+
+/** Fixed texts only: a link must not be able to put its own words on the admin page. */
+function doneMessage(done: string | undefined, n: string | undefined): string | undefined {
+  if (done === "saved") return "Saved.";
+  const verb = { approve: "Approved", reject: "Rejected", delete: "Deleted" }[done ?? ""];
+  return verb && /^\d{1,3}$/.test(n ?? "") ? `${verb} ${n} word(s).` : undefined;
+}
+
+const MIN_ADMIN_TOKEN = 24;
 
 admin.get("/admin", async (c) => {
   if (!(await isAdmin(c, Date.now()))) return c.html(<AdminLoginPage />);
-  return renderWords(c, asStatus(c.req.query("status")), { message: c.req.query("msg") });
+  return renderWords(c, asStatus(c.req.query("status")), { message: doneMessage(c.req.query("done"), c.req.query("n")) });
 });
 
 admin.post("/admin/login", async (c) => {
@@ -51,8 +60,8 @@ admin.post("/admin/login", async (c) => {
   return c.redirect("/admin", 303);
 });
 
-admin.post("/admin/logout", (c) => {
-  clearAdminSession(c);
+admin.post("/admin/logout", async (c) => {
+  await clearAdminSession(c);
   return c.redirect("/admin", 303);
 });
 
@@ -63,7 +72,7 @@ admin.use("/admin/words/*", async (c, next) => {
 });
 
 admin.post("/admin/words/bulk", async (c) => {
-  const body = await c.req.parseBody({ all: true });
+  const body = await readForm(c.req, { all: true });
   const status = asStatus(body.status);
   const action = body.action;
   const ids = ([] as unknown[])
@@ -84,12 +93,11 @@ admin.post("/admin/words/bulk", async (c) => {
     return renderWords(c, status, { error: "Unknown action." }, 400);
   }
   await db.batch(stmts);
-  const verb = action === "approve" ? "Approved" : action === "reject" ? "Rejected" : "Deleted";
-  return c.redirect(`/admin?status=${status}&msg=${encodeURIComponent(`${verb} ${ids.length} word(s).`)}`, 303);
+  return c.redirect(`/admin?status=${status}&done=${action}&n=${ids.length}`, 303);
 });
 
 admin.post("/admin/words/:id{[0-9]+}", async (c) => {
-  const body = await c.req.parseBody();
+  const body = await readForm(c.req);
   const status = asStatus(body.status);
   const parsed = wordSchema.safeParse(typeof body.text === "string" ? body.text : "");
   if (!parsed.success) return renderWords(c, status, { error: firstError(parsed.error) }, 400);
@@ -99,5 +107,5 @@ admin.post("/admin/words/:id{[0-9]+}", async (c) => {
     if (String(e).includes("UNIQUE")) return renderWords(c, status, { error: `"${parsed.data}" already exists.` }, 409);
     throw e;
   }
-  return c.redirect(`/admin?status=${status}&msg=${encodeURIComponent("Saved.")}`, 303);
+  return c.redirect(`/admin?status=${status}&done=saved`, 303);
 });

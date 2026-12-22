@@ -331,6 +331,7 @@ export function AdminWordsPage(props: {
   words: { id: number; text: string; submitted_by: string | null }[];
   message?: string;
   error?: string;
+  weakToken?: boolean;
 }) {
   const tabs = ["pending", "approved", "rejected"] as const;
   return (
@@ -348,6 +349,11 @@ export function AdminWordsPage(props: {
           </button>
         </form>
       </nav>
+      {props.weakToken && (
+        <p class="error" role="alert">
+          The admin token is short enough to guess. Replace the ADMIN_TOKEN secret with a long random one.
+        </p>
+      )}
       {props.message && <p class="notice" role="status">{props.message}</p>}
       <ErrorNote text={props.error} />
       <form id="bulk" method="post" action="/admin/words/bulk">

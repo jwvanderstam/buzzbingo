@@ -1,18 +1,12 @@
 import { Q } from "../db";
 
-/** Sliding window: how many events for `key` in the last `windowMs` (counting stops at `limit`). */
-export async function recentCount(db: D1Database, key: string, windowMs: number, limit: number, now: number) {
-  const row = await db.prepare(Q.rateCount).bind(key, now - windowMs, limit).first<{ n: number }>();
-  return row?.n ?? 0;
-}
-
-export const recordStmt = (db: D1Database, key: string, now: number) => db.prepare(Q.rateInsert).bind(key, now);
-
-/** Count-then-record: true if this attempt is within the limit (and it is recorded). */
+/**
+ * Sliding window: true if this attempt is within the limit (and it is recorded). One conditional
+ * INSERT, so parallel requests can't all pass the check before any of them is counted.
+ */
 export async function allow(db: D1Database, key: string, limit: number, windowMs: number, now: number) {
-  if ((await recentCount(db, key, windowMs, limit, now)) >= limit) return false;
-  await recordStmt(db, key, now).run();
-  return true;
+  const res = await db.prepare(Q.rateTake).bind(key, now, now - windowMs, limit).run();
+  return res.meta.changes === 1;
 }
 
 export const LIMITS = {
@@ -20,5 +14,4 @@ export const LIMITS = {
   wrongCode: { limit: 5, windowMs: 10 * 60 * 1000 },
   word: { limit: 5, windowMs: 10 * 60 * 1000 },
   adminLogin: { limit: 10, windowMs: 10 * 60 * 1000 },
-  codeLockTotal: 100,
 } as const;

@@ -6,6 +6,8 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Actions are pinned to commit hashes: a tag can be moved, a hash can't. Dependabot updates them.
+# Dependencies' install scripts never run (`--ignore-scripts`); nothing here needs them.
 permissions:
   contents: read
 
@@ -19,12 +21,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
+      # Only what ships in the Worker; an advisory in a build tool shouldn't block a deploy.
+      - run: npm audit --omit=dev --audit-level=moderate
       - run: npm run typecheck
       - run: npm test
       # Bundles client + Worker exactly as a deploy would, without contacting Cloudflare.
@@ -47,7 +53,7 @@ jobs:
     env:
       WRANGLER_SEND_METRICS: "false"
     # Secrets are passed only to the steps that run wrangler, never to `npm ci`,
-    # so a dependency's install script cannot read them.
+    # so nothing that runs while installing dependencies can read them.
     steps:
       - name: Skip when Cloudflare is not configured
         id: gate
@@ -62,14 +68,16 @@ jobs:
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.gate.outputs.enabled == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - if: steps.gate.outputs.enabled == 'true'
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
       - if: steps.gate.outputs.enabled == 'true'
-        run: npm ci
+        run: npm ci --ignore-scripts
       - name: Ensure D1 database exists
         if: steps.gate.outputs.enabled == 'true'
         env:

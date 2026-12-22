@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { Env } from "./env";
-import { sameOrigin, securityHeaders } from "./lib/security";
+import { floodBrake, limitBody, sameOrigin, securityHeaders } from "./lib/security";
 import { admin } from "./routes/admin";
 import { api } from "./routes/api";
 import { pub } from "./routes/public";
@@ -8,7 +8,7 @@ import { Message } from "./views/layout";
 
 export const app = new Hono<{ Bindings: Env }>();
 
-app.use("*", securityHeaders, sameOrigin);
+app.use("*", securityHeaders, floodBrake, sameOrigin, limitBody);
 app.route("/", api);
 app.route("/", admin);
 app.route("/", pub);

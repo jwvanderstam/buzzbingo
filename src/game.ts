@@ -1,4 +1,4 @@
-import { type GamedayRow, type PlayerRow, Q } from "./db";
+import { CODE_LOCK_TOTAL, type GamedayRow, MAX_PLAYERS, MAX_TAPS, type PlayerRow, Q } from "./db";
 import { countMarks, firstCompletedLine, setCell } from "./lib/bingo";
 import { cardFor, WORDS_PER_CARD } from "./lib/card";
 import { GAMEDAY_MS, isActive } from "./lib/clock";
@@ -7,7 +7,7 @@ import { rankPlayers } from "./lib/rank";
 import { computeResults, type ResultEvent } from "./lib/results";
 import { newId, newJoinCode, newToken, sha256Hex } from "./lib/tokens";
 
-export type GameErrorCode = "too_few_words" | "ended" | "removed" | "nickname_taken" | "conflict";
+export type GameErrorCode = "too_few_words" | "ended" | "removed" | "nickname_taken" | "conflict" | "full" | "tap_limit";
 
 export class GameError extends Error {
   constructor(public readonly code: GameErrorCode, message: string) {
@@ -66,8 +66,32 @@ export async function joinGameday(db: D1Database, g: GamedayRow, nicknameInput: 
     if (String(e).includes("UNIQUE")) throw new GameError("nickname_taken", "That nickname is taken in this gameday. Pick another one.");
     throw e;
   }
-  if (changes !== 1) throw new GameError("ended", "This gameday has ended.");
+  if (changes !== 1) {
+    await assertActive(db, g.id, now);
+    throw new GameError("full", `This gameday is full (${MAX_PLAYERS} players).`);
+  }
   return { playerId: id, token, nickname };
+}
+
+export type CodeResult = "ok" | "wrong" | "limited" | "locked";
+
+/**
+ * Judge a join code and count it if it is wrong, in one transaction. A guess that is over the
+ * per-network limit or arrives after the lock is refused without saying whether it was right.
+ */
+export async function checkJoinCode(
+  db: D1Database, gid: string, code: string, key: string, limit: number, windowMs: number, now: number,
+): Promise<CodeResult> {
+  const args = [gid, code, key, now - windowMs, limit];
+  const [verdict] = await db.batch<{ ok: number; failed: number; recent: number }>([
+    db.prepare(Q.codeVerdict).bind(...args),
+    db.prepare(Q.countWrongCode).bind(...args),
+    db.prepare(Q.recordWrongCode).bind(...args, now),
+  ]);
+  const v = verdict!.results[0];
+  if (!v || v.failed >= CODE_LOCK_TOTAL) return "locked";
+  if (v.recent >= limit) return "limited";
+  return v.ok ? "ok" : "wrong";
 }
 
 /**
@@ -78,6 +102,7 @@ export async function setMark(db: D1Database, player: PlayerRow, cell: number, m
   let p = player;
   for (let attempt = 0; attempt < 3; attempt++) {
     if (p.removed_at !== null) throw new GameError("removed", "You were removed from this gameday.");
+    if (p.taps >= MAX_TAPS) throw new GameError("tap_limit", "That's a lot of tapping. You've reached the limit for this gameday.");
     const next = setCell(p.marks, cell, marked);
     if (next === p.marks) {
       await assertActive(db, p.gameday_id, now);
@@ -100,6 +125,7 @@ export async function setMark(db: D1Database, player: PlayerRow, cell: number, m
         ...p,
         marks: next,
         mark_count: count,
+        taps: p.taps + 1,
         first_bingo_at: p.first_bingo_at ?? bingoAt,
         first_bingo_line: p.first_bingo_line ?? line,
       };
@@ -208,6 +234,8 @@ export async function removePlayer(db: D1Database, gid: string, playerId: string
 export async function purge(db: D1Database, now: number) {
   await db.batch([
     db.prepare(Q.purgeGamedays).bind(now - 30 * 24 * 60 * 60 * 1000),
+    db.prepare(Q.forgetSubmitters).bind(now - 30 * 24 * 60 * 60 * 1000),
     db.prepare(Q.purgeRate).bind(now - 24 * 60 * 60 * 1000),
+    db.prepare(Q.purgeAdminSessions).bind(now),
   ]);
 }

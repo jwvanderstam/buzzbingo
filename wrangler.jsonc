@@ -4,6 +4,10 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "build": { "command": "npm run build:client" },
+  "workers_dev": true,
+  // Off on purpose: otherwise every version ever deployed stays reachable at its own URL, with the
+  // production database and secrets, including versions with since-fixed vulnerabilities.
+  "preview_urls": false,
   // Static files are served without invoking the Worker (free, not counted as requests).
   "assets": { "directory": "./public" },
   "d1_databases": [
@@ -14,6 +18,11 @@
       "database_name": "buzzbingo",
       "migrations_dir": "migrations"
     }
+  ],
+  // Flood brakes, counted per Cloudflare location. The exact limits are in D1 (src/lib/ratelimit.ts).
+  "ratelimits": [
+    { "name": "RL_NETWORK", "namespace_id": "4201", "simple": { "limit": 600, "period": 60 } },
+    { "name": "RL_PLAYER", "namespace_id": "4202", "simple": { "limit": 90, "period": 60 } }
   ],
   // Daily housekeeping: purge gamedays older than 30 days.
   "triggers": { "crons": ["17 3 * * *"] },
