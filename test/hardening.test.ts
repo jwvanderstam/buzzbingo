@@ -1,10 +1,9 @@
 import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { app } from "../src/app";
-import { MAX_PLAYERS, MAX_TAPS } from "../src/db";
-import { purge } from "../src/game";
+import { BODY_MAX, MAX_PLAYERS, MAX_TAPS } from "../src/limits";
+import { purge } from "../src/services/housekeeping";
 import { clientNetwork } from "../src/lib/ip";
-import { BODY_MAX } from "../src/lib/security";
 import { Browser, join, mark, newGameday, ORIGIN, seedWords, state } from "./helpers";
 
 beforeAll(() => seedWords());

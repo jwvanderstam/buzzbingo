@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTIVITY_BUCKETS, computeResults, type ResultPlayer } from "../src/lib/results";
+import { ACTIVITY_BUCKETS, computeResults, type ResultPlayer } from "../src/domain/results";
 
 const card = (words: string[]) => {
   const c = Array.from({ length: 24 }, (_, i) => words[i] ?? `filler ${Math.random()}`);

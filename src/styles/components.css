@@ -1,0 +1,47 @@
+/* Parts used on more than one screen. */
+.error { color: #ff8a8a; font-weight: 600; }
+.notice { background: rgba(226, 179, 60, 0.14); border: 1px solid var(--line); padding: 0.6rem 0.8rem; border-radius: 8px; }
+.mascot { display: block; height: auto; }
+
+/* ---- buttons: solid gold bars with a shine sweep ---- */
+.btn {
+  position: relative; overflow: hidden; display: inline-block; min-height: 44px; margin: 0.6rem 0.4rem 0 0; padding: 0.7rem 1.1rem;
+  background: var(--gold); color: var(--dark); border: 2px solid var(--bronze); border-radius: 12px; cursor: pointer;
+  font: inherit; font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em; text-decoration: none;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+  box-shadow: 0 4px 0 var(--bronze), 0 0 18px rgba(249, 226, 125, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.btn::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; transform: skewX(-20deg);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent); animation: shine 3.5s ease-in-out infinite;
+}
+.btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--bronze); }
+.btn:disabled { filter: grayscale(0.7); opacity: 0.6; }
+.btn-big { width: 100%; padding: 1.05rem; font-family: var(--lux); font-size: 1.4rem; text-align: center; }
+.btn-danger {
+  background: linear-gradient(135deg, #4a060c, #8f0d18 45%, #a8141f 55%, #6e0a13); color: var(--cream); border-color: #3a0508;
+  text-shadow: none; box-shadow: 0 4px 0 #3a0508;
+}
+.btn-danger::after { content: none; }
+.btn-small { padding: 0.35rem 0.7rem; min-height: 36px; font-size: 0.9rem; margin: 0; box-shadow: 0 2px 0 var(--bronze); }
+@keyframes shine { 0%, 60% { left: -60%; } 100% { left: 130%; } }
+
+/* ---- join code and QR ---- */
+.code-label {
+  margin: 1rem 0 0; color: var(--brand); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em;
+}
+.code { margin: 0; font-family: var(--lux); font-size: 3.2rem; font-weight: 800; letter-spacing: 0.25em; font-variant-numeric: tabular-nums; }
+.qr {
+  width: 220px; max-width: 70vw; margin: 0.8rem 0; padding: 10px; background: #fff; border-radius: 12px;
+  box-shadow: 0 0 0 4px var(--line), 0 0 24px rgba(249, 226, 125, 0.4);
+}
+.qr svg { width: 100%; height: auto; display: block; }
+
+/* ---- leaderboard: play screen and results ---- */
+.leaderboard { padding-left: 1.6rem; }
+.leaderboard li { padding: 0.35rem 0; border-bottom: 1px solid var(--hairline); }
+.leaderboard li > span { display: inline-flex; }
+.leaderboard li .score { float: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.leaderboard li.me { font-weight: 800; }
+
+@media (prefers-reduced-motion: reduce) { .btn::after { animation: none; } }

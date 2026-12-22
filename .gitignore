@@ -1,6 +1,7 @@
 node_modules/
 .wrangler/
 public/js/
+public/css/
 .dev.vars
 *.log
 dist/

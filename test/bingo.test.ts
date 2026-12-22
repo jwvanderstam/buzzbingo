@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   completedLines, countMarks, FREE_BIT, FREE_INDEX, firstCompletedLine, isValidCell, LINES, setCell,
-} from "../src/lib/bingo";
+} from "../src/domain/bingo";
 
 const maskOf = (cells: readonly number[]) => cells.reduce((m, c) => setCell(m, c, true), FREE_BIT);
 

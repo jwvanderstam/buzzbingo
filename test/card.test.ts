@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCard, cardFor, cardSeed, FREE, mulberry32, shuffle, WORDS_PER_CARD } from "../src/lib/card";
+import { buildCard, cardFor, cardSeed, FREE, mulberry32, shuffle, WORDS_PER_CARD } from "../src/domain/card";
 
 const pool = Array.from({ length: 60 }, (_, i) => `word${i}`);
 

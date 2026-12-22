@@ -1,0 +1,38 @@
+/* Pages in a sheet: landing, join, host, admin, results and messages. */
+
+/* A black-marble panel in a fat gold frame. */
+.page .sheet { position: relative; max-width: 34rem; margin: 0 auto; padding: 0.6rem 1.6rem 3rem; }
+.page .sheet::before {
+  content: ""; position: absolute; inset: 0.4rem 0.4rem 1.4rem; z-index: -1; border-radius: 18px;
+  background: var(--marble-black); border: 5px solid transparent; background-clip: padding-box;
+  box-shadow: 0 0 0 5px var(--line), 0 0 0 7px var(--dark), 0 0 40px rgba(249, 226, 125, 0.25);
+}
+.brand {
+  display: flex; align-items: center; gap: 0.5rem; margin: 0.6rem 0; font-family: var(--lux); font-weight: 700; font-size: 0.85rem;
+  text-transform: uppercase; letter-spacing: 0.14em;
+}
+.brand a { font-weight: 900; text-decoration: none; }
+.brand .mascot { width: 2.6rem; }
+form.inline { display: inline; }
+.copy-row { display: flex; gap: 0.5rem; align-items: center; }
+.copy-row .btn { margin: 0; }
+
+/* ---- landing and join ---- */
+.hero-mascot { width: min(46vw, 11rem); margin: 0 auto 0.4rem; filter: drop-shadow(0 6px 18px rgba(249, 226, 125, 0.35)); }
+.tagline { font-family: var(--lux); font-style: italic; color: var(--brand); font-size: 1.1rem; margin: 0 0 0.8rem; }
+.code-input { letter-spacing: 0.5em; text-align: center; }
+
+/* ---- host ---- */
+.players { list-style: none; padding: 0; }
+.players li { display: flex; justify-content: space-between; align-items: center; padding: 0.4rem 0; border-bottom: 1px solid var(--hairline); }
+.removed { text-decoration: line-through; color: var(--muted); }
+
+/* ---- admin ---- */
+.admin-tabs { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: center; margin-bottom: 0.6rem; }
+.admin-tabs a[aria-current="page"] { font-weight: 800; color: var(--ink); }
+.bulk-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.6rem 0; }
+.bulk-actions label { margin: 0; font-weight: 400; }
+table.words { width: 100%; border-collapse: collapse; }
+table.words td { border-bottom: 1px solid var(--hairline); padding: 0.3rem 0.2rem; vertical-align: middle; }
+table.words form.edit { display: flex; gap: 0.4rem; }
+table.words input { font-size: 1rem; padding: 0.35rem 0.5rem; }

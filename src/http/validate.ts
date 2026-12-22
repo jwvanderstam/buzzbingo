@@ -1,22 +1,21 @@
 import { z } from "zod";
-import { WORDS_PER_CARD } from "../lib/card";
-import { NICK_MAX, WORD_MAX, collapse, normKey } from "../lib/normalize";
+import { isValidCell } from "../domain/bingo";
+import { WORDS_PER_CARD } from "../domain/card";
+import { collapse, normKey } from "../domain/normalize";
+import { CUSTOM_WORDS_INPUT_MAX, CUSTOM_WORDS_MAX, NICK_MAX, WORD_MAX } from "../limits";
 
 /** No control characters or bidi overrides (they reorder the text around them), and something visible. */
 const cleanText = (s: string) => !/[\p{Cc}\p{Bidi_Control}\p{Zl}\p{Zp}]/u.test(s) && normKey(s) !== "";
 
-export const nicknameSchema = z
-  .string()
-  .transform(collapse)
-  .pipe(z.string().min(1, "Enter a nickname.").max(NICK_MAX, `Use at most ${NICK_MAX} characters.`).refine(cleanText, "Invalid characters."));
+/** One line of visible text, whitespace collapsed. */
+const textSchema = (max: number, whenEmpty: string) =>
+  z
+    .string()
+    .transform(collapse)
+    .pipe(z.string().min(1, whenEmpty).max(max, `Use at most ${max} characters.`).refine(cleanText, "Invalid characters."));
 
-export const wordSchema = z
-  .string()
-  .transform(collapse)
-  .pipe(z.string().min(1, "Enter a word.").max(WORD_MAX, `Use at most ${WORD_MAX} characters.`).refine(cleanText, "Invalid characters."));
-
-export const CUSTOM_WORDS_MAX = 200;
-export const CUSTOM_WORDS_INPUT_MAX = 20_000;
+export const nicknameSchema = textSchema(NICK_MAX, "Enter a nickname.");
+export const wordSchema = textSchema(WORD_MAX, "Enter a word.");
 
 /**
  * A host's own word list: one word or phrase per line. Blank lines are ignored and
@@ -24,7 +23,7 @@ export const CUSTOM_WORDS_INPUT_MAX = 20_000;
  * shared pool" and yields `words: null`.
  */
 export function parseCustomWords(input: string): { ok: true; words: string[] | null } | { ok: false; error: string } {
-  if (input.length > CUSTOM_WORDS_INPUT_MAX) return { ok: false, error: "That list is too long. Use at most 200 short words." };
+  if (input.length > CUSTOM_WORDS_INPUT_MAX) return { ok: false, error: `That list is too long. Use at most ${CUSTOM_WORDS_MAX} short words.` };
   const lines = input.split(/\r?\n/).filter((l) => collapse(l) !== "");
   if (lines.length === 0) return { ok: true, words: null };
   const seen = new Set<string>();
@@ -49,9 +48,11 @@ export function parseCustomWords(input: string): { ok: true; words: string[] | n
 
 export const codeSchema = z.string().trim().regex(/^\d{4}$/, "The code is 4 digits.");
 
-export const markSchema = z.object({ cell: z.number().int().min(0).max(24), marked: z.boolean() });
+export const markSchema = z.object({ cell: z.number().refine(isValidCell), marked: z.boolean() });
 
 export const firstError = (e: z.ZodError) => e.issues[0]?.message ?? "Invalid input.";
+
+// ---- Reading the request body ----
 
 type FormReq = { parseBody(options?: { all?: boolean }): Promise<Record<string, unknown>> };
 
@@ -63,5 +64,15 @@ export const readForm = (req: FormReq, options?: { all?: boolean }) =>
 export async function formField(req: FormReq, name: string): Promise<string> {
   const body = await readForm(req);
   const v = body[name];
+  return typeof v === "string" ? v : "";
+}
+
+/** The JSON body, or null when it is malformed. */
+export const readJson = (req: { json(): Promise<unknown> }): Promise<unknown> => req.json().catch(() => null);
+
+/** Read a single string field from a JSON body. */
+export async function jsonField(req: { json(): Promise<unknown> }, name: string): Promise<string> {
+  const body = (await readJson(req)) as Record<string, unknown> | null;
+  const v = body?.[name];
   return typeof v === "string" ? v : "";
 }

@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { Q } from "../src/db";
+import { Q } from "../src/db/queries";
 
 async function fullScans(sql: string) {
   const params = Math.max(0, ...[...sql.matchAll(/\?(\d+)/g)].map((m) => Number(m[1])));

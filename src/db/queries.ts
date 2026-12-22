@@ -1,23 +1,17 @@
-/** Most players in one gameday at a time (removed players don't count). */
-export const MAX_PLAYERS = 200;
-/** Most accepted taps per player per gameday; each one costs four row writes. */
-export const MAX_TAPS = 1000;
-/** Most suggestions waiting for review, across all gamedays. */
-export const MAX_PENDING_WORDS = 500;
-/** Wrong codes, from anyone, after which a gameday stops accepting codes until the host makes a new one. */
-export const CODE_LOCK_TOTAL = 100;
+import { CODE_LOCK_TOTAL, MAX_PENDING_WORDS, MAX_PLAYERS, MAX_TAPS } from "../limits";
 
 /** Events for a key inside the window; counting stops at the limit. */
 const RECENT = (key: string, since: string, limit: string) =>
   `(SELECT COUNT(*) FROM (SELECT 1 FROM rate_events WHERE key = ${key} AND at > ${since} LIMIT ${limit}))`;
 
-/**
- * All SQL lives here. Every query is index-backed; test/indexes.test.ts runs
- * EXPLAIN QUERY PLAN over this map and fails on a full table scan.
- */
+/** The gameday exists and is still running. Repeated inside every write that needs it. */
 const ACTIVE_GAMEDAY = (idParam: string, nowParam: string) =>
   `EXISTS (SELECT 1 FROM gamedays WHERE id = ${idParam} AND ended_at IS NULL AND ends_at > ${nowParam})`;
 
+/**
+ * All SQL lives here, and only services/ runs it. Every query is index-backed; test/indexes.test.ts
+ * runs EXPLAIN QUERY PLAN over this map and fails on a full table scan.
+ */
 export const Q = {
   // gamedays
   gamedayById: "SELECT * FROM gamedays WHERE id = ?1",
@@ -94,42 +88,3 @@ export const Q = {
   deleteAdminSession: "DELETE FROM admin_sessions WHERE token_hash = ?1",
   purgeAdminSessions: "DELETE FROM admin_sessions WHERE expires_at < ?1",
 } as const;
-
-export interface GamedayRow {
-  id: string;
-  join_code: string;
-  host_token_hash: string;
-  created_at: number;
-  ends_at: number;
-  ended_at: number | null;
-  pool_snapshot_json: string;
-  version: number;
-  failed_code_attempts: number;
-  code_epoch: number;
-}
-
-export interface PlayerRow {
-  id: string;
-  gameday_id: string;
-  nickname: string;
-  nickname_norm: string;
-  token_hash: string;
-  card_json: string;
-  marks: number;
-  mark_count: number;
-  first_bingo_at: number | null;
-  first_bingo_line: number | null;
-  created_at: number;
-  removed_at: number | null;
-  taps: number;
-}
-
-export interface WordRow {
-  id: number;
-  text: string;
-  status: "pending" | "approved" | "rejected";
-  submitted_by: string | null;
-  created_at: number;
-}
-
-export const getGameday = (db: D1Database, id: string) => db.prepare(Q.gamedayById).bind(id).first<GamedayRow>();

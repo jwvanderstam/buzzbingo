@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { Browser, expire, join, mark, newGameday, seedWords, state } from "./helpers";
-import { purge } from "../src/game";
+import { purge } from "../src/services/housekeeping";
 
 beforeAll(() => seedWords());
 

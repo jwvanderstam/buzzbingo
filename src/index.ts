@@ -1,6 +1,6 @@
 import { app } from "./app";
 import type { Env } from "./env";
-import { purge } from "./game";
+import { purge } from "./services/housekeeping";
 
 export default {
   fetch: app.fetch,

@@ -1,7 +1,8 @@
 import type { Context, MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { ipKey } from "../auth";
-import type { Env } from "../env";
+import { BODY_MAX } from "../limits";
+import { clientKey } from "./client-key";
+import type { AppEnv } from "./context";
 
 const CSP = [
   "default-src 'none'",
@@ -45,8 +46,6 @@ export const sameOrigin: MiddlewareHandler = async (c, next) => {
   await next();
 };
 
-/** Largest request we accept. The biggest legitimate one is a host's own word list. */
-export const BODY_MAX = 200 * 1024;
 export const limitBody: MiddlewareHandler = bodyLimit({
   maxSize: BODY_MAX,
   onError: (c) => refuse(c, "That is too much data.", 413),
@@ -57,8 +56,8 @@ export const limitBody: MiddlewareHandler = bodyLimit({
  * share one address. Cloudflare counts per location and approximately, so nothing relies on it
  * alone: limits that matter for security are exact and live in D1.
  */
-export const floodBrake: MiddlewareHandler<{ Bindings: Env }> = async (c, next) => {
-  if (c.env.RL_NETWORK && !(await c.env.RL_NETWORK.limit({ key: await ipKey(c) })).success) {
+export const floodBrake: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (c.env.RL_NETWORK && !(await c.env.RL_NETWORK.limit({ key: await clientKey(c) })).success) {
     c.header("Retry-After", "60");
     return refuse(c, "Too many requests. Wait a minute and try again.", 429);
   }

@@ -3,7 +3,7 @@
   "name": "buzzbingo",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
-  "build": { "command": "npm run build:client" },
+  "build": { "command": "npm run build" },
   "workers_dev": true,
   // Off on purpose: otherwise every version ever deployed stays reachable at its own URL, with the
   // production database and secrets, including versions with since-fixed vulnerabilities.
@@ -19,7 +19,7 @@
       "migrations_dir": "migrations"
     }
   ],
-  // Flood brakes, counted per Cloudflare location. The exact limits are in D1 (src/lib/ratelimit.ts).
+  // Flood brakes, counted per Cloudflare location. The exact limits are in D1 (src/limits.ts).
   // A full gameday (200 players) joining from one office address in a minute is about 1600 requests.
   "ratelimits": [
     { "name": "RL_NETWORK", "namespace_id": "4201", "simple": { "limit": 3000, "period": 60 } },

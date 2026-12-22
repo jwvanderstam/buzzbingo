@@ -1,4 +1,4 @@
-# Headers for static files. Pages come from the Worker, which sets its own (src/lib/security.ts).
+# Headers for static files. Pages come from the Worker, which sets its own (src/http/security.ts).
 /*
   Content-Security-Policy: default-src 'none'; frame-ancestors 'none'
   Strict-Transport-Security: max-age=31536000; includeSubDomains

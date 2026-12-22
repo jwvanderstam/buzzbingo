@@ -10,6 +10,3 @@ export function collapse(s: string): string {
 export function normKey(s: string): string {
   return collapse(s.normalize("NFKC").replace(/\p{Default_Ignorable_Code_Point}/gu, "")).toLowerCase();
 }
-
-export const WORD_MAX = 40;
-export const NICK_MAX = 20;
