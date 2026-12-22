@@ -39,14 +39,14 @@ export async function isHostToken(g: GamedayRow, token: string | undefined): Pro
 export const isHost = (c: Ctx, g: GamedayRow) => isHostToken(g, getCookie(c, COOKIE.host));
 
 // Short-lived proof that the join code was entered correctly (step 1 -> step 2). Bound to the
-// current code, so a new code also cuts off people who passed step 1 with the old one.
+// code's epoch, so a new code also cuts off people who passed step 1 with the old one.
 const JOIN_TTL_SEC = 10 * 60;
-export async function setJoinOk(c: Ctx, gid: string, code: string, now: number) {
-  const v = await signValue(c.env.SESSION_SECRET, `join-${gid}`, now + JOIN_TTL_SEC * 1000, code);
-  setGamedayCookie(c, COOKIE.join, v, gid, JOIN_TTL_SEC);
+export async function setJoinOk(c: Ctx, g: GamedayRow, now: number) {
+  const v = await signValue(c.env.SESSION_SECRET, `join-${g.id}`, now + JOIN_TTL_SEC * 1000, String(g.code_epoch));
+  setGamedayCookie(c, COOKIE.join, v, g.id, JOIN_TTL_SEC);
 }
 export const hasJoinOk = (c: Ctx, g: GamedayRow, now: number) =>
-  verifySigned(c.env.SESSION_SECRET, getCookie(c, COOKIE.join), `join-${g.id}`, now, g.join_code);
+  verifySigned(c.env.SESSION_SECRET, getCookie(c, COOKIE.join), `join-${g.id}`, now, String(g.code_epoch));
 
 // Admin session: a random token, stored only as HMAC(ADMIN_TOKEN, token). Signing out deletes the
 // row, and rotating ADMIN_TOKEN invalidates every session. `__Host-` needs Path=/.

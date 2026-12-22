@@ -25,10 +25,13 @@ export const Q = {
   insertGameday:
     "INSERT INTO gamedays (id, join_code, host_token_hash, created_at, ends_at, pool_snapshot_json) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
   bumpVersion: "UPDATE gamedays SET version = version + 1 WHERE id = ?1 AND ended_at IS NULL AND ends_at > ?2",
+  // Same transaction as insertPlayer: a refused join must not make every player refetch the game.
+  bumpVersionIfJoined: `UPDATE gamedays SET version = version + 1
+    WHERE id = ?1 AND EXISTS (SELECT 1 FROM players WHERE id = ?2)`,
   endGameday:
     "UPDATE gamedays SET ended_at = ?2, version = version + 1 WHERE id = ?1 AND ended_at IS NULL AND ends_at > ?2",
   regenerateCode:
-    "UPDATE gamedays SET join_code = ?2, failed_code_attempts = 0, version = version + 1 WHERE id = ?1 AND ended_at IS NULL AND ends_at > ?3",
+    "UPDATE gamedays SET join_code = ?2, code_epoch = code_epoch + 1, failed_code_attempts = 0, version = version + 1 WHERE id = ?1 AND ended_at IS NULL AND ends_at > ?3",
   // Checking a join code. These three run in one D1 batch (one transaction, and D1 runs transactions
   // one at a time), so judging a guess and counting it can't be separated by parallel requests.
   // ?1 gameday, ?2 code, ?3 rate key, ?4 window start, ?5 per-IP limit, ?6 now (last statement only)
@@ -102,6 +105,7 @@ export interface GamedayRow {
   pool_snapshot_json: string;
   version: number;
   failed_code_attempts: number;
+  code_epoch: number;
 }
 
 export interface PlayerRow {

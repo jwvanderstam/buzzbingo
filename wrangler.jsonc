@@ -20,8 +20,9 @@
     }
   ],
   // Flood brakes, counted per Cloudflare location. The exact limits are in D1 (src/lib/ratelimit.ts).
+  // A full gameday (200 players) joining from one office address in a minute is about 1600 requests.
   "ratelimits": [
-    { "name": "RL_NETWORK", "namespace_id": "4201", "simple": { "limit": 600, "period": 60 } },
+    { "name": "RL_NETWORK", "namespace_id": "4201", "simple": { "limit": 3000, "period": 60 } },
     { "name": "RL_PLAYER", "namespace_id": "4202", "simple": { "limit": 90, "period": 60 } }
   ],
   // Daily housekeeping: purge gamedays older than 30 days.

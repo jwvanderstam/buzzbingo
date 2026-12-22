@@ -50,7 +50,7 @@ binding and makes no outbound requests, so there is nothing to pivot to through 
 - Tokens come from `crypto.getRandomValues`. The database stores hashes, compared in constant time or looked up by hash.
 - Cookies are `HttpOnly` and `Secure`; game cookies are `SameSite=Lax`, the admin cookie is `__Host-` and `SameSite=Strict`.
 - Admin sessions exist on the server. Signing out deletes the session, and rotating `ADMIN_TOKEN` ends all of them.
-- The proof that someone entered the join code is an HMAC bound to that code. Renewing the code voids it.
+- The proof that someone entered the join code is an HMAC bound to the current code. Renewing the code voids it.
 - A missing secret stops requests instead of signing with an empty key.
 
 **Authorisation** (`src/routes/`, `src/db.ts`)
@@ -76,7 +76,7 @@ binding and makes no outbound requests, so there is nothing to pivot to through 
 | Word suggestions | 5 in 10 minutes per player; 500 waiting in total | Exactly, in one statement |
 | Players and taps | 200 players per gameday; 1000 taps per player | In the write itself |
 | Request body | 200 KB | Before parsing |
-| All requests per network; taps per player | 600 and 90 per minute | Approximately, per Cloudflare location |
+| All requests per network; taps per player | 3000 and 90 per minute | Approximately, per Cloudflare location |
 
 "Network" means one IPv4 address or one IPv6 /64. Addresses are stored only as keyed hashes, for at most two days.
 

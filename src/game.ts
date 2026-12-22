@@ -59,7 +59,7 @@ export async function joinGameday(db: D1Database, g: GamedayRow, nicknameInput: 
   try {
     const [ins] = await db.batch([
       db.prepare(Q.insertPlayer).bind(id, g.id, nickname, norm, await sha256Hex(token), JSON.stringify(card), now),
-      db.prepare(Q.bumpVersion).bind(g.id, now),
+      db.prepare(Q.bumpVersionIfJoined).bind(g.id, id),
     ]);
     changes = ins!.meta.changes;
   } catch (e) {

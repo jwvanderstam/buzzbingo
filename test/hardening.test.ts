@@ -88,6 +88,8 @@ describe("caps on stored data", () => {
     const full = await b.req(`/g/${gid}/join`, { form: { nickname: "Late" } });
     expect(full.status).toBe(409);
     expect(await full.text()).toContain("full");
+    const v = await env.DB.prepare("SELECT version FROM gamedays WHERE id = ?1").bind(gid).first("version");
+    expect(v).toBe(0); // a refused join doesn't make everyone refetch
     await env.DB.prepare("UPDATE players SET removed_at = 1 WHERE id = ?1").bind(`${gid}-0`).run();
     expect((await b.req(`/g/${gid}/join`, { form: { nickname: "Late" } })).status).toBe(303);
   });
@@ -119,6 +121,8 @@ describe("join proof and removal", () => {
     const b = new Browser();
     expect((await b.req(`/g/${gid}/code`, { form: { code } })).status).toBe(303);
     await host.req(`/g/${gid}/host/code`, { form: {} });
+    // Even when the renewed code happens to be the same four digits.
+    await env.DB.prepare("UPDATE gamedays SET join_code = ?2 WHERE id = ?1").bind(gid, code).run();
     await b.req(`/g/${gid}/join`, { form: { nickname: "Stale" } });
     expect(await env.DB.prepare("SELECT 1 FROM players WHERE gameday_id = ?1").bind(gid).first()).toBeNull();
   });
@@ -197,6 +201,7 @@ describe("admin session", () => {
     const { b } = await login();
     const html = await (await b.req("/admin?msg=Call+0900-SCAM&done=Call+0900-SCAM&n=1")).text();
     expect(html).not.toContain("0900");
+    expect(await (await b.req("/admin?done=constructor&n=1")).text()).not.toContain("word(s)");
     expect(await (await b.req("/admin?done=approve&n=3")).text()).toContain("Approved 3 word(s).");
   });
 });

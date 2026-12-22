@@ -35,7 +35,7 @@ async function renderWords(c: Ctx, status: Status, extra: { message?: string; er
 /** Fixed texts only: a link must not be able to put its own words on the admin page. */
 function doneMessage(done: string | undefined, n: string | undefined): string | undefined {
   if (done === "saved") return "Saved.";
-  const verb = { approve: "Approved", reject: "Rejected", delete: "Deleted" }[done ?? ""];
+  const verb = done === "approve" ? "Approved" : done === "reject" ? "Rejected" : done === "delete" ? "Deleted" : undefined;
   return verb && /^\d{1,3}$/.test(n ?? "") ? `${verb} ${n} word(s).` : undefined;
 }
 

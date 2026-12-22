@@ -102,7 +102,7 @@ pub.post(`${G}/code`, async (c) => {
     case "wrong":
       return c.html(<CodePage gid={g.id} error="That code is not right." />, 400);
     case "ok":
-      await setJoinOk(c, g.id, parsed.data, now);
+      await setJoinOk(c, g, now);
       return c.redirect(`/g/${g.id}`, 303);
   }
 });
