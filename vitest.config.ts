@@ -14,5 +14,9 @@ export default defineConfig({
       },
     })),
   ],
-  test: { setupFiles: ["./test/setup.ts"] },
+  test: {
+    setupFiles: ["./test/setup.ts"],
+    // The brute-force tests send hundreds of parallel requests, which took 4.5 s on a slow CI runner.
+    testTimeout: 30_000,
+  },
 });
