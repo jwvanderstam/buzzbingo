@@ -30,7 +30,8 @@ code. Send the code separately from the link, so that a forwarded link alone doe
 
 <img src="images/share.jpg" alt="Host page with the share link, join code and QR code" width="380">
 
-Keep the group reasonable. The app is designed for the Cloudflare free plan, which has daily limits; see
+A gameday takes at most 200 players. The app is designed for the Cloudflare free plan, which has daily
+limits, so keep the group reasonable; see
 [the budget estimate](../README.md#free-plan-budget-estimate).
 
 ## Join
@@ -73,12 +74,12 @@ From the host page you can:
 | Action | What it does |
 | --- | --- |
 | **Open the projector screen** | A big-screen view with QR code, code, leaderboard and the latest words. If a call is being recorded, press **Hide code** before you share your screen, and again after every reload: the code is visible each time the page loads. |
-| **New join code** | Replaces the code. This also unlocks a gameday that was locked after too many wrong codes. It doesn't shorten the wait for a player who is told to try again in 10 minutes. |
-| **Remove** (next to a player) | Takes a player out of the game. They can rejoin with the code under a new nickname. |
+| **New join code** | Replaces the code. People who entered the old code but have no nickname yet must enter the new one. This also unlocks a gameday that was locked after too many wrong codes. It doesn't shorten the wait for a player who is told to try again in 10 minutes. |
+| **Remove** (next to a player) | Takes a player out of the game. They no longer see the game or its results. They can rejoin with the code under a new nickname, so also press **New join code** to keep someone out. |
 | **End game now** | Ends the game for everyone. This can't be undone. |
 | **Host recovery link** | Gets you back to the host page if your browser forgets you. Keep it private: it gives full host control. |
 
-When the game is over, the host and the players can open the results: the final ranking, the most-heard
+When the game is over, the host and the remaining players can open the results: the final ranking, the most-heard
 buzzword and a timeline.
 
 ## Manage the word pool as admin
@@ -99,4 +100,7 @@ needs that many. Changes don't affect gamedays that have already started.
 <img src="images/admin-approved.jpg" alt="Approved words in the word pool" width="450">
 
 A rejected word stays on record, so suggesting it again has no effect. A deleted word can be suggested
-again. Sign out when you are done on a shared computer.
+again.
+
+You stay signed in for 12 hours. Sign out when you are done on a shared computer. The nickname next to a
+suggestion is erased after 30 days.

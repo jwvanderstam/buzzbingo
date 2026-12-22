@@ -14,6 +14,8 @@ Workers Free plan.
 - [Installation](#installation): [run it locally](#run-it-locally), then deploy
   [from GitHub Actions](#deploy-from-github-actions-recommended) or [by hand](#deploy-by-hand)
 - [Configuration](#configuration)
+- [GitHub Actions settings](docs/github-actions.md): what each setting does and why
+- [Security](SECURITY.md): threat model, controls, limits and accepted risks
 - [Updating](#updating)
 - [Troubleshooting](#troubleshooting)
 - [Development](#development)
@@ -38,7 +40,7 @@ The commands below work in PowerShell, macOS and Linux shells.
    ```sh
    git clone https://github.com/jwvanderstam/buzzbingo.git
    cd buzzbingo
-   npm ci
+   npm ci --ignore-scripts
    ```
 
 2. Generate two secrets. Run this twice and keep both results:
@@ -54,7 +56,7 @@ The commands below work in PowerShell, macOS and Linux shells.
    SESSION_SECRET=<second result>
    ```
 
-   Git ignores this file. Never commit it, and use different values in production.
+   Both are required. Git ignores this file. Never commit it, and use different values in production.
 
 4. Create the local database and fill the word pool:
 
@@ -106,6 +108,9 @@ uploads whichever of the two Worker secrets are set in GitHub, and deploys. The 
 Western Europe as its location. That is a placement hint, not a data-residency guarantee. Without the Cloudflare secrets the deploy is
 skipped and CI stays green.
 
+Before you rely on it, also protect `main` and restrict what Actions may do. See
+[GitHub Actions settings](docs/github-actions.md).
+
 ### Deploy by hand
 
 Do steps 1 and 2 of [the local install](#run-it-locally) first, with new secrets for production. Then, in
@@ -133,11 +138,11 @@ a gameday there and sign in at `/admin`.
 
 | Name | Where | Purpose |
 | --- | --- | --- |
-| `ADMIN_TOKEN` | `.dev.vars` locally, Worker secret in production | Signs you in at `/admin`. Changing it signs out every admin. |
-| `SESSION_SECRET` | `.dev.vars` locally, Worker secret in production | Signs half-finished joins and hashes IP addresses. Changing it only interrupts people who are between code and nickname; players and hosts stay signed in. It also resets the rate-limit counters that are kept per IP address. |
+| `ADMIN_TOKEN` | `.dev.vars` locally, Worker secret in production | Signs you in at `/admin`, for 12 hours at a time. Use a long random value; the admin page warns when it is under 24 characters. Changing it signs out every admin. |
+| `SESSION_SECRET` | `.dev.vars` locally, Worker secret in production | Required: without it the app refuses requests. Signs half-finished joins and hashes IP addresses. Changing it only interrupts people who are between code and nickname; players and hosts stay signed in. It also resets the rate-limit counters that are kept per IP address. |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | GitHub Actions secrets | Let the deploy job publish to your account. The app itself never sees them. |
 
-Everything else (database binding, daily purge of gamedays older than 30 days) is in `wrangler.jsonc`.
+Everything else (database binding, flood limits, daily purge of gamedays older than 30 days) is in `wrangler.jsonc`.
 
 To rotate a secret, update the GitHub secret and run the workflow again, or run `npx wrangler secret put`
 again if you deploy by hand. If you do both, change it in both places: the next workflow run uploads the
@@ -146,17 +151,18 @@ GitHub value.
 ## Updating
 
 - **GitHub Actions:** sync your fork with this repository. The push to `main` deploys it.
-- **By hand:** `git pull`, `npm ci`, `npm run db:migrate:remote`, `npm run deploy`.
-- **Locally:** `git pull`, `npm ci`, `npm run db:migrate:local`, `npm run dev`.
+- **By hand:** `git pull`, `npm ci --ignore-scripts`, `npm run db:migrate:remote`, `npm run deploy`.
+- **Locally:** `git pull`, `npm ci --ignore-scripts`, `npm run db:migrate:local`, `npm run dev`.
 
 ## Troubleshooting
 
 | Problem | Cause and fix |
 | --- | --- |
 | `no such table` locally | The local database is missing. Run `npm run db:migrate:local` and `npm run db:seed:local`. |
+| Every page says "Something went wrong" | A secret is missing. Locally, check that `.dev.vars` has both lines and restart `npm run dev`. In production, check both Worker secrets. |
 | "The word pool needs at least 24 approved words" | On a fresh database, run the seed command. On an existing pool, approve more words at `/admin`: seeding again brings back deleted words and leaves rejected ones rejected. |
 | `/admin` says "Wrong token" | The value differs from `ADMIN_TOKEN`. Locally, check `.dev.vars` and restart `npm run dev`. |
-| "Too many attempts" at `/admin` | Too many sign-in attempts from your IP address. Wait a while and try again. |
+| "Too many attempts" at `/admin` | Too many sign-in attempts from your network. Wait a while and try again. |
 | The deploy job is green but nothing is deployed | `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID` is missing; the job log says so. |
 | The deploy fails on a D1 step | The API token lacks **D1: Edit**. |
 | Pages fail late in the day, then recover | A daily free-plan limit was reached. Limits [reset at 00:00 UTC](https://developers.cloudflare.com/workers/platform/pricing/). |
@@ -170,8 +176,8 @@ npm run typecheck
 
 Covered: seeded card generation, bingo detection on all 12 lines, expiry, join-code rate limiting
 and lockout, authorisation on every mutation, CSRF, and an `EXPLAIN QUERY PLAN` check that every
-query in `src/db.ts` is index-backed. CI runs both commands and a dry-run build on every push to `main` and
-every pull request.
+query in `src/db.ts` is index-backed. CI runs both commands, an audit of the packages that ship, a
+dry-run build and CodeQL on every push to `main` and every pull request.
 
 ## Host screen and results
 
@@ -180,7 +186,7 @@ every pull request.
   10 s while things happen, slowing to 60 s and then 5 min when the room goes quiet. Unchanged polls
   are a 304 after one row read, so a single 10 s screen costs about 360 requests per hour.
   Players' phones keep polling every 30 s.
-- **Results** (`/g/<id>/results`, host and players only, once the game has ended): final leaderboard,
+- **Results** (`/g/<id>/results`, host and current players only, once the game has ended): final leaderboard,
   most-heard buzzword (players who had it marked at the end, out of those who had it on their card),
   a timeline of the first tap and every bingo, and a chart of taps over time. Everything is computed
   from the existing tables; no schema change.
@@ -198,16 +204,16 @@ every pull request.
 | Concern | Approach |
 |---|---|
 | Expiry | `ends_at = created_at + 24h`; every mutation's SQL includes `ended_at IS NULL AND ends_at > now`. No cron needed for correctness. |
-| Tokens | 128-bit random, httpOnly/Secure/SameSite=Lax cookies scoped to `/g/<id>`; only SHA-256 hashes stored. |
-| Join | Code → short-lived HMAC-signed cookie → nickname. Resume link token lives in the URL `#fragment`. |
-| Rate limits | D1 sliding window (`rate_events`): wrong codes 5/10 min/IP/gameday, creation 10/h/IP, suggestions 5/10 min/player, admin login 10/10 min/IP. Code entry locks after 100 wrong attempts; regenerating the code unlocks. IPs are stored only as salted hashes. |
+| Tokens | 128-bit random, httpOnly/Secure/SameSite=Lax cookies scoped to `/g/<id>`; only SHA-256 hashes stored. Admin sessions are kept on the server for 12 hours and deleted on sign-out. |
+| Join | Code → short-lived HMAC-signed cookie → nickname. A new code voids joins that are half finished. Resume link token lives in the URL `#fragment`. |
+| Limits | Exact limits in D1 sliding windows (`rate_events`), per IPv4 address or IPv6 /64, stored only as salted hashes. Coarse flood limits at Cloudflare's edge. All values are in [SECURITY.md](SECURITY.md#controls). |
 | Marks | 25-bit mask on the player row, updated with an optimistic-lock `UPDATE`; every mark/unmark is logged in `events` with a timestamp (also the feed). |
 | Bingo | Detected server-side on each tap; the first bingo time is kept (undo does not revoke it). |
-| Polling | Every 30 s while the tab is visible, backing off to 2 min after 10 idle minutes and 5 min after an hour; stops when the game is over. Unchanged version → `304` after a single-row read. |
+| Polling | Every 30 s while the tab is visible, backing off to 2 min after 10 idle minutes and 5 min after an hour; stops when the game is over. Unchanged version → `304` after two single-row reads. |
 
 ### Free-plan budget (estimate)
 
-30 players, 2-hour meeting, all tabs visible: about 8k requests, 255k rows read, 3k rows written
+30 players, 2-hour meeting, all tabs visible: about 8k requests, about 265k rows read, 3k rows written
 (8%, 5% and 3% of the daily free limits). A full 24 h with tabs left open is about 15k requests
 thanks to the polling back-off. Static assets don't count as Worker requests.
 
