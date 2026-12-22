@@ -5,9 +5,9 @@ how, and which risks are accepted. File names point to the code that backs each 
 
 ## Reporting a vulnerability
 
-Please don't open a public issue for a vulnerability. Contact the owner,
-[@jwvanderstam](https://github.com/jwvanderstam), privately and include the steps to reproduce. Only the
-current `main` branch, which is what runs in production, is supported.
+Please don't open a public issue for a vulnerability.
+[Report it privately](https://github.com/jwvanderstam/buzzbingo/security/advisories/new) and include the steps to
+reproduce. Only the current `main` branch, which is what runs in production, is supported.
 
 Testing is welcome against your own copy (`npm run dev` runs everything locally). Please don't
 load-test the public site: it runs on a free plan with a daily quota.
@@ -46,26 +46,26 @@ binding and makes no outbound requests, so there is nothing to pivot to through 
 
 ## Controls
 
-**Authentication and sessions** (`src/auth.ts`, `src/lib/tokens.ts`)
+**Authentication and sessions** (`src/http/auth.ts`, `src/services/admin-sessions.ts`, `src/lib/tokens.ts`)
 - Tokens come from `crypto.getRandomValues`. The database stores hashes, compared in constant time or looked up by hash.
 - Cookies are `HttpOnly` and `Secure`; game cookies are `SameSite=Lax`, the admin cookie is `__Host-` and `SameSite=Strict`.
 - Admin sessions exist on the server. Signing out deletes the session, and rotating `ADMIN_TOKEN` ends all of them.
 - The proof that someone entered the join code is an HMAC bound to the current code. Renewing the code voids it.
 - A missing secret stops requests instead of signing with an empty key.
 
-**Authorisation** (`src/routes/`, `src/db.ts`)
+**Authorisation** (`src/routes/`, `src/db/queries.ts`)
 - Every route checks its own credential on the server. Writes repeat the ownership and "game still active" checks inside the SQL statement.
 - Removed players lose the feed, the leaderboard and the results.
 
-**Injection and browser-side attacks** (`src/lib/security.ts`, `src/routes/validate.ts`)
-- All SQL is fixed text with bound parameters, kept in one file.
+**Injection and browser-side attacks** (`src/http/security.ts`, `src/http/validate.ts`)
+- All SQL is fixed text with bound parameters, kept in one file and run only by `src/services/`.
 - HTML is escaped by the JSX renderer; browser code writes user text with `textContent` only.
 - The Content Security Policy starts from `default-src 'none'` and allows no inline script or style and no other origins. Framing is refused.
 - State-changing requests must come from the same origin (`Origin`, or `Sec-Fetch-Site` when the browser withholds it).
 - Nicknames and words reject control and bidirectional-override characters. Invisible and full-width variants count as the same name.
 - Recovery tokens travel in the URL fragment, which browsers don't send to servers, and `Referrer-Policy` is `no-referrer`.
 
-**Abuse limits** (`src/lib/ratelimit.ts`, `src/game.ts`)
+**Abuse limits** (`src/limits.ts`, `src/services/ratelimit.ts`, `src/services/joining.ts`)
 
 | Limit | Value | Enforced |
 |---|---|---|
@@ -95,8 +95,8 @@ binding and makes no outbound requests, so there is nothing to pivot to through 
 - CodeQL scans the code and the workflows.
 - Cloudflare preview URLs are off, so superseded versions don't stay reachable with production data.
 
-**Retention** (`purge` in `src/game.ts`): gamedays, with their players and taps, are deleted after 30 days, and
-suggested words lose the suggester's nickname after the same period.
+**Retention** (`src/services/housekeeping.ts`): gamedays, with their players and taps, are deleted after 30 days,
+and suggested words lose the suggester's nickname after the same period.
 
 ## Accepted risks
 

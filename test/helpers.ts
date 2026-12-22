@@ -5,7 +5,13 @@ export const ORIGIN = "https://bingo.test";
 let ipCounter = 0;
 export const freshIp = () => `10.0.${Math.floor(++ipCounter / 250)}.${ipCounter % 250}`;
 
-type Init = { method?: string; form?: Record<string, string | string[]>; json?: unknown; headers?: Record<string, string>; noOrigin?: boolean };
+type Init = {
+  method?: string;
+  form?: Record<string, string | string[]>;
+  json?: unknown;
+  headers?: Record<string, string>;
+  noOrigin?: boolean;
+};
 
 /** Minimal browser: cookie jar honouring Path, an IP, and same-origin Origin headers. */
 export class Browser {
@@ -19,7 +25,7 @@ export class Browser {
     if (method !== "GET" && !init.noOrigin && !headers.has("origin")) headers.set("origin", ORIGIN);
     const urlPath = path.split("?")[0]!;
     const cookie = [...this.cookies.values()]
-      .filter((c) => urlPath === c.path || urlPath.startsWith(c.path.endsWith("/") ? c.path : c.path + "/"))
+      .filter((c) => urlPath === c.path || urlPath.startsWith(c.path.endsWith("/") ? c.path : `${c.path}/`))
       .map((c) => `${c.name}=${c.value}`)
       .join("; ");
     if (cookie && !headers.has("cookie")) headers.set("cookie", cookie);
@@ -53,7 +59,9 @@ export class Browser {
 
 export async function seedWords(n = 30) {
   const stmts = Array.from({ length: n }, (_, i) =>
-    env.DB.prepare("INSERT OR IGNORE INTO words (text, text_norm, status, created_at) VALUES (?1, ?2, 'approved', 0)").bind(`Word ${i}`, `word ${i}`),
+    env.DB.prepare(
+      "INSERT OR IGNORE INTO words (text, text_norm, status, created_at) VALUES (?1, ?2, 'approved', 0)",
+    ).bind(`Word ${i}`, `word ${i}`),
   );
   await env.DB.batch(stmts);
 }
@@ -62,7 +70,9 @@ export async function newGameday(host = new Browser()) {
   const res = await host.req("/gamedays", { form: {} });
   if (res.status !== 303) throw new Error(`create failed: ${res.status} ${await res.text()}`);
   const gid = res.headers.get("location")!.split("/")[2]!;
-  const row = await env.DB.prepare("SELECT join_code FROM gamedays WHERE id = ?1").bind(gid).first<{ join_code: string }>();
+  const row = await env.DB.prepare("SELECT join_code FROM gamedays WHERE id = ?1")
+    .bind(gid)
+    .first<{ join_code: string }>();
   return { gid, code: row!.join_code, host };
 }
 
@@ -74,7 +84,8 @@ export async function join(gid: string, code: string, nickname: string, b = new 
   return b;
 }
 
-export const mark = (b: Browser, gid: string, cell: number, marked = true) => b.req(`/g/${gid}/api/mark`, { json: { cell, marked } });
+export const mark = (b: Browser, gid: string, cell: number, marked = true) =>
+  b.req(`/g/${gid}/api/mark`, { json: { cell, marked } });
 
 export async function state(b: Browser, gid: string, v = -1) {
   const res = await b.req(`/g/${gid}/api/state?v=${v}&after=0`);
@@ -86,4 +97,7 @@ export async function cardOf(b: Browser, gid: string): Promise<string[]> {
   return [...html.matchAll(/class="cell[^"]*"[^>]*><span>([^<]*)<\/span>/g)].map((m) => m[1]!);
 }
 
-export const expire = (gid: string) => env.DB.prepare("UPDATE gamedays SET ends_at = ?2 WHERE id = ?1").bind(gid, Date.now() - 1).run();
+export const expire = (gid: string) =>
+  env.DB.prepare("UPDATE gamedays SET ends_at = ?2 WHERE id = ?1")
+    .bind(gid, Date.now() - 1)
+    .run();

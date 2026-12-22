@@ -1,0 +1,38 @@
+/* Gold, marble, glitter. The most luxurious bingo. */
+:root {
+  --ink: #fbf3dc;
+  --dark: #14100a;
+  --muted: #d9c690;
+  --brand: #f5d76e;
+  --cream: #fff4b8;
+  --gold-light: #f9e27d;
+  --gold-mid: #f3d36b;
+  --gold-flat: #e2b33c;
+  --line: #b8862b;
+  --hairline: rgba(184, 134, 43, 0.35);
+  --bronze: #5a420c;
+  --ruby: #9b111e;
+  --panel: rgba(20, 16, 10, 0.85);
+  --gold: linear-gradient(
+    135deg,
+    #8a6a1c 0%,
+    #f9e27d 22%,
+    #c99a2e 40%,
+    #fff4b8 52%,
+    #b8862b 66%,
+    #f3d36b 82%,
+    #7a5a14 100%
+  );
+  --marble-black:
+    linear-gradient(118deg, transparent 38%, rgba(255, 255, 255, 0.07) 39%, transparent 40.5%),
+    linear-gradient(62deg, transparent 58%, rgba(226, 179, 60, 0.16) 59%, transparent 60%),
+    linear-gradient(150deg, transparent 70%, rgba(255, 255, 255, 0.05) 71%, transparent 73%),
+    linear-gradient(28deg, transparent 20%, rgba(226, 179, 60, 0.08) 21%, transparent 22%),
+    radial-gradient(ellipse at 15% 10%, #2e2618, transparent 60%),
+    radial-gradient(ellipse at 85% 95%, #2a1f0e, transparent 55%), #0c0a07;
+  --marble-white:
+    linear-gradient(120deg, transparent 30%, rgba(120, 100, 70, 0.18) 31%, transparent 32.5%),
+    linear-gradient(70deg, transparent 62%, rgba(184, 134, 43, 0.22) 63%, transparent 64%),
+    radial-gradient(ellipse at 30% 20%, #ffffff, transparent 70%), #f6efe0;
+  --lux: "Didot", "Bodoni 72", "Bodoni MT", "Playfair Display", Georgia, "Times New Roman", serif;
+}

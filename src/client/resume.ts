@@ -1,4 +1,10 @@
-const status = document.getElementById("resume-status")!;
+// Personal and recovery links: hand the token in the URL fragment to the server for a cookie.
+
+import type { ErrorResponse, ResumeResponse } from "../contract";
+import { $ } from "./lib/dom";
+import { postJson } from "./lib/http";
+
+const status = $("resume-status");
 const gid = status.dataset.gid!;
 const token = decodeURIComponent(location.hash.slice(1));
 history.replaceState(null, "", location.pathname); // keep the token out of history
@@ -9,12 +15,8 @@ async function resume() {
     return;
   }
   try {
-    const res = await fetch(`/g/${gid}/resume`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ token }),
-    });
-    const body = (await res.json()) as { redirect?: string; error?: string };
+    const res = await postJson(`/g/${gid}/resume`, { token });
+    const body = (await res.json()) as Partial<ResumeResponse & ErrorResponse>;
     if (res.ok && body.redirect) location.replace(body.redirect);
     else status.textContent = body.error ?? "This link didn't work.";
   } catch {
@@ -22,5 +24,3 @@ async function resume() {
   }
 }
 void resume();
-
-export {};

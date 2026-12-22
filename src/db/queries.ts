@@ -1,23 +1,17 @@
-/** Most players in one gameday at a time (removed players don't count). */
-export const MAX_PLAYERS = 200;
-/** Most accepted taps per player per gameday; each one costs four row writes. */
-export const MAX_TAPS = 1000;
-/** Most suggestions waiting for review, across all gamedays. */
-export const MAX_PENDING_WORDS = 500;
-/** Wrong codes, from anyone, after which a gameday stops accepting codes until the host makes a new one. */
-export const CODE_LOCK_TOTAL = 100;
+import { CODE_LOCK_TOTAL, MAX_PENDING_WORDS, MAX_PLAYERS, MAX_TAPS } from "../limits";
 
 /** Events for a key inside the window; counting stops at the limit. */
 const RECENT = (key: string, since: string, limit: string) =>
   `(SELECT COUNT(*) FROM (SELECT 1 FROM rate_events WHERE key = ${key} AND at > ${since} LIMIT ${limit}))`;
 
-/**
- * All SQL lives here. Every query is index-backed; test/indexes.test.ts runs
- * EXPLAIN QUERY PLAN over this map and fails on a full table scan.
- */
+/** The gameday exists and is still running. Repeated inside every write that needs it. */
 const ACTIVE_GAMEDAY = (idParam: string, nowParam: string) =>
   `EXISTS (SELECT 1 FROM gamedays WHERE id = ${idParam} AND ended_at IS NULL AND ends_at > ${nowParam})`;
 
+/**
+ * All SQL lives here, and only services/ runs it. Every query is index-backed; test/indexes.test.ts
+ * runs EXPLAIN QUERY PLAN over this map and fails on a full table scan.
+ */
 export const Q = {
   // gamedays
   gamedayById: "SELECT * FROM gamedays WHERE id = ?1",
@@ -53,8 +47,7 @@ export const Q = {
   updateMarks: `UPDATE players SET marks = ?3, mark_count = ?4, taps = taps + 1,
       first_bingo_at = COALESCE(first_bingo_at, ?5), first_bingo_line = COALESCE(first_bingo_line, ?6)
     WHERE id = ?1 AND marks = ?2 AND gameday_id = ?7 AND removed_at IS NULL AND taps < ${MAX_TAPS} AND ${ACTIVE_GAMEDAY("?7", "?8")}`,
-  playersOfGameday:
-    "SELECT id, nickname, mark_count, first_bingo_at, removed_at FROM players WHERE gameday_id = ?1",
+  playersOfGameday: "SELECT id, nickname, mark_count, first_bingo_at, removed_at FROM players WHERE gameday_id = ?1",
   playersForResults:
     "SELECT id, nickname, card_json, marks, mark_count, first_bingo_at, removed_at FROM players WHERE gameday_id = ?1",
   removePlayer: `UPDATE players SET removed_at = ?3
@@ -94,42 +87,3 @@ export const Q = {
   deleteAdminSession: "DELETE FROM admin_sessions WHERE token_hash = ?1",
   purgeAdminSessions: "DELETE FROM admin_sessions WHERE expires_at < ?1",
 } as const;
-
-export interface GamedayRow {
-  id: string;
-  join_code: string;
-  host_token_hash: string;
-  created_at: number;
-  ends_at: number;
-  ended_at: number | null;
-  pool_snapshot_json: string;
-  version: number;
-  failed_code_attempts: number;
-  code_epoch: number;
-}
-
-export interface PlayerRow {
-  id: string;
-  gameday_id: string;
-  nickname: string;
-  nickname_norm: string;
-  token_hash: string;
-  card_json: string;
-  marks: number;
-  mark_count: number;
-  first_bingo_at: number | null;
-  first_bingo_line: number | null;
-  created_at: number;
-  removed_at: number | null;
-  taps: number;
-}
-
-export interface WordRow {
-  id: number;
-  text: string;
-  status: "pending" | "approved" | "rejected";
-  submitted_by: string | null;
-  created_at: number;
-}
-
-export const getGameday = (db: D1Database, id: string) => db.prepare(Q.gamedayById).bind(id).first<GamedayRow>();

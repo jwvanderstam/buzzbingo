@@ -1,0 +1,205 @@
+/* The host's projector screen. Sizes follow the viewport, so it reads from the back of the room. */
+body.screen {
+  min-height: 100vh;
+  overflow: hidden;
+  background: var(--marble-black);
+}
+body.screen a {
+  color: var(--gold-light);
+}
+.screen-grid {
+  height: 100vh;
+  /* biome-ignore lint/suspicious/noDuplicateProperties: the line above is for browsers without dvh */
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(18rem, 30vw) 1fr;
+  gap: 2vw;
+  padding: 2vw;
+}
+
+/* ---- how to join ---- */
+.screen-join {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1.5vw;
+  text-align: center;
+  background: var(--panel);
+  border: 4px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 0 40px rgba(249, 226, 125, 0.25);
+}
+.screen-join .mascot {
+  width: auto;
+  height: min(13vh, 9vw);
+  margin-bottom: 1vh;
+}
+.screen-brand {
+  margin: 0 0 1vh;
+  font-family: var(--lux);
+  font-weight: 800;
+  font-size: clamp(1.4rem, 2.6vw, 3rem);
+  line-height: 1.05;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.screen-qr {
+  width: min(22vw, 34vh);
+  max-width: none;
+  margin: 0;
+}
+.screen-url {
+  font-size: clamp(0.9rem, 1.2vw, 1.4rem);
+  margin: 1vh 0 0;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+.screen-join .code-label {
+  margin-top: 2vh;
+  color: var(--muted);
+}
+.screen-code {
+  font-size: clamp(2.6rem, 5.5vw, 7rem);
+  letter-spacing: 0.15em;
+  line-height: 1;
+}
+.screen-toggle {
+  margin-top: auto;
+}
+
+/* ---- the game ---- */
+.screen-live {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.screen-head {
+  display: flex;
+  align-items: baseline;
+  gap: 1.5vw;
+}
+.screen-head h1 {
+  font-size: clamp(1.8rem, 3.2vw, 3.6rem);
+  margin: 0;
+}
+.screen-timer {
+  font-size: clamp(1rem, 1.6vw, 1.8rem);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.screen-over {
+  margin: 1vh 0 0;
+  padding: 0.8rem 1.2rem;
+  background: var(--panel);
+  border-radius: 12px;
+  font-size: clamp(1.2rem, 2vw, 2.2rem);
+}
+.screen-cols {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 2vw;
+}
+.screen-cols > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.screen-cols h2 {
+  font-size: clamp(1rem, 1.5vw, 1.7rem);
+  color: var(--gold-mid);
+  letter-spacing: 0.08em;
+}
+
+.screen-board {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: rank;
+  font-size: clamp(1.1rem, 2vw, 2.4rem);
+}
+.screen-board li {
+  display: flex;
+  gap: 0.6em;
+  padding: 0.25em 0;
+  border-bottom: 1px solid var(--hairline);
+  counter-increment: rank;
+}
+.screen-board li::before {
+  content: counter(rank);
+  min-width: 1.4em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.screen-board .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.screen-board .score {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.screen-board li.has-bingo .name,
+.screen-board li.has-bingo .score {
+  color: var(--gold-light);
+  font-weight: 800;
+}
+
+.screen-feed {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: clamp(1rem, 1.6vw, 2rem);
+}
+.screen-feed li {
+  padding: 0.3em 0;
+  border-bottom: 1px solid var(--hairline);
+  animation: slide-in 400ms ease-out both;
+}
+.screen-feed em {
+  font-style: normal;
+  font-weight: 800;
+}
+.screen-feed strong {
+  font-weight: 500;
+  color: var(--muted);
+}
+.screen-feed .feed-bingo,
+.screen-feed .feed-bingo strong {
+  color: var(--gold-light);
+  font-weight: 800;
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-feed li {
+    animation: none;
+  }
+}
+@media (max-width: 900px) {
+  body.screen {
+    overflow: auto;
+  }
+  .screen-grid {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+  .screen-qr {
+    width: min(60vw, 18rem);
+  }
+  .screen-cols {
+    grid-template-columns: 1fr;
+  }
+}

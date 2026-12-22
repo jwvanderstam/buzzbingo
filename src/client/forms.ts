@@ -1,4 +1,6 @@
-// Small progressive enhancements for host, welcome and admin pages.
+// Small progressive enhancements for host, welcome, results and admin pages.
+
+import { timeOfDay } from "./lib/time";
 
 for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
   btn.addEventListener("click", async () => {
@@ -33,7 +35,5 @@ all?.addEventListener("change", () => {
 // Server renders times in UTC; show them in the viewer's own time zone.
 for (const t of document.querySelectorAll<HTMLTimeElement>("time[data-local]")) {
   const d = new Date(t.dateTime);
-  if (!Number.isNaN(d.getTime())) t.textContent = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  if (!Number.isNaN(d.getTime())) t.textContent = timeOfDay(d);
 }
-
-export {};

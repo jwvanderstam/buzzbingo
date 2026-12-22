@@ -64,7 +64,9 @@ describe("create and join", () => {
       expect(res.status).toBe(503);
       expect(await res.text()).toContain("at least 24 approved words");
     } finally {
-      await env.DB.batch(results.map((r) => env.DB.prepare("UPDATE words SET status = 'approved' WHERE id = ?1").bind(r.id)));
+      await env.DB.batch(
+        results.map((r) => env.DB.prepare("UPDATE words SET status = 'approved' WHERE id = ?1").bind(r.id)),
+      );
     }
   });
 
@@ -107,7 +109,9 @@ describe("custom words", () => {
     try {
       expect((await create(own(24).join("\n"))).status).toBe(303);
     } finally {
-      await env.DB.batch(results.map((r) => env.DB.prepare("UPDATE words SET status = 'approved' WHERE id = ?1").bind(r.id)));
+      await env.DB.batch(
+        results.map((r) => env.DB.prepare("UPDATE words SET status = 'approved' WHERE id = ?1").bind(r.id)),
+      );
     }
   });
 
@@ -248,7 +252,9 @@ describe("word suggestions", () => {
     const a = await join(gid, code, "Ann");
     const res = await a.req(`/g/${gid}/api/words`, { json: { text: "  Hyper   Converged Synergy " } });
     expect(res.status).toBe(201);
-    const dup = (await (await a.req(`/g/${gid}/api/words`, { json: { text: "hyper converged synergy" } })).json()) as any;
+    const dup = (await (
+      await a.req(`/g/${gid}/api/words`, { json: { text: "hyper converged synergy" } })
+    ).json()) as any;
     expect(dup.status).toBe("exists");
     expect((await a.req(`/g/${gid}/api/words`, { json: { text: "x".repeat(41) } })).status).toBe(400);
 
@@ -258,35 +264,50 @@ describe("word suggestions", () => {
     const adminB = new Browser();
     await adminB.req("/admin/login", { form: { token: env.ADMIN_TOKEN } });
     expect(await (await adminB.req("/admin?status=pending")).text()).toContain("Hyper Converged Synergy");
-    const snapBefore = await env.DB.prepare("SELECT pool_snapshot_json FROM gamedays WHERE id = ?1").bind(gid).first<any>();
+    const snapBefore = await env.DB.prepare("SELECT pool_snapshot_json FROM gamedays WHERE id = ?1")
+      .bind(gid)
+      .first<any>();
     expect(snapBefore.pool_snapshot_json).not.toContain("Hyper Converged Synergy");
 
-    expect((await adminB.req("/admin/words/bulk", { form: { action: "approve", status: "pending", ids: [String(w.id)] } })).status).toBe(303);
+    expect(
+      (await adminB.req("/admin/words/bulk", { form: { action: "approve", status: "pending", ids: [String(w.id)] } }))
+        .status,
+    ).toBe(303);
     const { gid: gid2 } = await newGameday();
     const snap2 = await env.DB.prepare("SELECT pool_snapshot_json FROM gamedays WHERE id = ?1").bind(gid2).first<any>();
     expect(snap2.pool_snapshot_json).toContain("Hyper Converged Synergy");
-    const snapAfter = await env.DB.prepare("SELECT pool_snapshot_json FROM gamedays WHERE id = ?1").bind(gid).first<any>();
+    const snapAfter = await env.DB.prepare("SELECT pool_snapshot_json FROM gamedays WHERE id = ?1")
+      .bind(gid)
+      .first<any>();
     expect(snapAfter.pool_snapshot_json).toBe(snapBefore.pool_snapshot_json);
   });
 
   it("rate-limits suggestions to 5 per 10 minutes per player", async () => {
     const { gid, code } = await newGameday();
     const a = await join(gid, code, "Ann");
-    for (let i = 0; i < 5; i++) expect((await a.req(`/g/${gid}/api/words`, { json: { text: `limit test ${i}` } })).status).toBe(201);
+    for (let i = 0; i < 5; i++)
+      expect((await a.req(`/g/${gid}/api/words`, { json: { text: `limit test ${i}` } })).status).toBe(201);
     expect((await a.req(`/g/${gid}/api/words`, { json: { text: "limit test 6" } })).status).toBe(429);
   });
 });
 
 describe("admin", () => {
   it("can reject, edit and delete words", async () => {
-    await env.DB.prepare("INSERT INTO words (text, text_norm, status, created_at) VALUES ('Admin test', 'admin test', 'pending', 1)").run();
+    await env.DB.prepare(
+      "INSERT INTO words (text, text_norm, status, created_at) VALUES ('Admin test', 'admin test', 'pending', 1)",
+    ).run();
     const id = (await env.DB.prepare("SELECT id FROM words WHERE text_norm = 'admin test'").first<any>()).id;
     const a = new Browser();
     await a.req("/admin/login", { form: { token: env.ADMIN_TOKEN } });
     await a.req("/admin/words/bulk", { form: { action: "reject", status: "pending", ids: [String(id)] } });
-    expect((await env.DB.prepare("SELECT status FROM words WHERE id = ?1").bind(id).first<any>()).status).toBe("rejected");
+    expect((await env.DB.prepare("SELECT status FROM words WHERE id = ?1").bind(id).first<any>()).status).toBe(
+      "rejected",
+    );
     await a.req(`/admin/words/${id}`, { form: { text: " Admin  Tested ", status: "rejected" } });
-    expect(await env.DB.prepare("SELECT text, text_norm FROM words WHERE id = ?1").bind(id).first()).toEqual({ text: "Admin Tested", text_norm: "admin tested" });
+    expect(await env.DB.prepare("SELECT text, text_norm FROM words WHERE id = ?1").bind(id).first()).toEqual({
+      text: "Admin Tested",
+      text_norm: "admin tested",
+    });
     expect((await a.req(`/admin/words/${id}`, { form: { text: "word 1", status: "rejected" } })).status).toBe(409);
     await a.req("/admin/words/bulk", { form: { action: "delete", status: "rejected", ids: [String(id)] } });
     expect(await env.DB.prepare("SELECT 1 FROM words WHERE id = ?1").bind(id).first()).toBeNull();

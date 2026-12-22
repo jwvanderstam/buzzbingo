@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
-import { describe, beforeAll, expect, it } from "vitest";
-import { gamedayResults } from "../src/game";
-import type { GamedayRow } from "../src/db";
+import { beforeAll, describe, expect, it } from "vitest";
+import type { GamedayRow } from "../src/db/rows";
+import { gamedayResults } from "../src/services/results";
 import { Browser, cardOf, join, mark, newGameday, seedWords } from "./helpers";
 
 beforeAll(() => seedWords());
@@ -17,7 +17,7 @@ describe("host projector screen", () => {
     const html = await res.text();
     expect(html).toContain(code);
     expect(html).toContain("<svg");
-    expect(html).toContain("/js/host.js");
+    expect(html).toContain("/js/host-screen.js");
     expect(await (await host.req(`/g/${gid}/host`)).text()).toContain(`/g/${gid}/host/screen`);
   });
 

@@ -9,7 +9,8 @@ describe("join code rate limiting", () => {
   it("blocks the 6th wrong code from one IP, even if it is correct", async () => {
     const { gid, code } = await newGameday();
     const b = new Browser();
-    for (let i = 0; i < 5; i++) expect((await b.req(`/g/${gid}/code`, { form: { code: wrong(code) } })).status).toBe(400);
+    for (let i = 0; i < 5; i++)
+      expect((await b.req(`/g/${gid}/code`, { form: { code: wrong(code) } })).status).toBe(400);
     expect((await b.req(`/g/${gid}/code`, { form: { code: wrong(code) } })).status).toBe(429);
     expect((await b.req(`/g/${gid}/code`, { form: { code } })).status).toBe(429);
     // other IPs and other gamedays are unaffected
@@ -39,7 +40,9 @@ describe("join code rate limiting", () => {
     expect(await (await host.req(`/g/${gid}/host`)).text()).toContain("locked");
 
     await host.req(`/g/${gid}/host/code`, { form: {} });
-    const g = await env.DB.prepare("SELECT join_code, failed_code_attempts FROM gamedays WHERE id = ?1").bind(gid).first<any>();
+    const g = await env.DB.prepare("SELECT join_code, failed_code_attempts FROM gamedays WHERE id = ?1")
+      .bind(gid)
+      .first<any>();
     expect(g.failed_code_attempts).toBe(0);
     await join(gid, g.join_code, "Late", fresh);
   });

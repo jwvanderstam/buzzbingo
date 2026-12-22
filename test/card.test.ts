@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCard, cardFor, cardSeed, FREE, mulberry32, shuffle, WORDS_PER_CARD } from "../src/lib/card";
+import { buildCard, cardFor, cardSeed, FREE, mulberry32, shuffle, WORDS_PER_CARD } from "../src/domain/card";
 
 const pool = Array.from({ length: 60 }, (_, i) => `word${i}`);
 
@@ -39,7 +39,8 @@ describe("seeded card generation", () => {
   });
 
   it("prng and shuffle are deterministic and keep all items", () => {
-    const r1 = mulberry32(42), r2 = mulberry32(42);
+    const r1 = mulberry32(42),
+      r2 = mulberry32(42);
     expect([r1(), r1(), r1()]).toEqual([r2(), r2(), r2()]);
     const s = shuffle(pool, mulberry32(7));
     expect(s.slice().sort()).toEqual(pool.slice().sort());

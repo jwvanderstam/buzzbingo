@@ -21,7 +21,10 @@ describe("authorisation", () => {
     await mark(a, g1.gid, 0);
     expect((await state(b, g1.gid)).body.me.markCount).toBe(0);
     // Ann's token presented to another gameday is rejected.
-    const res = await a.req(`/g/${g2.gid}/api/mark`, { json: { cell: 1, marked: true }, headers: { cookie: `p=${a.cookie("p")}` } });
+    const res = await a.req(`/g/${g2.gid}/api/mark`, {
+      json: { cell: 1, marked: true },
+      headers: { cookie: `p=${a.cookie("p")}` },
+    });
     expect(res.status).toBe(401);
   });
 
@@ -64,7 +67,10 @@ describe("authorisation", () => {
   it("forged join cookies are rejected", async () => {
     const { gid } = await newGameday();
     const b = new Browser();
-    const res = await b.req(`/g/${gid}/join`, { form: { nickname: "Forger" }, headers: { cookie: `j=join-${gid}.${Date.now() + 60000}.${"0".repeat(64)}` } });
+    const res = await b.req(`/g/${gid}/join`, {
+      form: { nickname: "Forger" },
+      headers: { cookie: `j=join-${gid}.${Date.now() + 60000}.${"0".repeat(64)}` },
+    });
     expect(res.status).toBe(303);
     expect(await env.DB.prepare("SELECT 1 FROM players WHERE gameday_id = ?1").bind(gid).first()).toBeNull();
   });
@@ -78,7 +84,10 @@ describe("authorisation", () => {
     expect(await (await s.req("/admin")).text()).toContain("Word pool");
     // a forged admin cookie is rejected
     const f = new Browser();
-    const res = await f.req("/admin/words/bulk", { form: { action: "approve", ids: ["1"] }, headers: { cookie: `__Host-admin=${"A".repeat(22)}` } });
+    const res = await f.req("/admin/words/bulk", {
+      form: { action: "approve", ids: ["1"] },
+      headers: { cookie: `__Host-admin=${"A".repeat(22)}` },
+    });
     expect(res.status).toBe(403);
   });
 
@@ -86,8 +95,15 @@ describe("authorisation", () => {
     const { gid, code } = await newGameday();
     const a = await join(gid, code, "Ann");
     expect((await a.req(`/g/${gid}/api/mark`, { json: { cell: 0, marked: true }, noOrigin: true })).status).toBe(403);
-    expect((await a.req(`/g/${gid}/api/mark`, { json: { cell: 0, marked: true }, headers: { origin: "https://evil.test" } })).status).toBe(403);
-    const nullOrigin = (site: string) => a.req(`/g/${gid}/api/mark`, { json: { cell: 0, marked: true }, headers: { origin: "null", "sec-fetch-site": site } });
+    expect(
+      (await a.req(`/g/${gid}/api/mark`, { json: { cell: 0, marked: true }, headers: { origin: "https://evil.test" } }))
+        .status,
+    ).toBe(403);
+    const nullOrigin = (site: string) =>
+      a.req(`/g/${gid}/api/mark`, {
+        json: { cell: 0, marked: true },
+        headers: { origin: "null", "sec-fetch-site": site },
+      });
     expect((await nullOrigin("cross-site")).status).toBe(403);
     expect((await nullOrigin("same-origin")).status).toBe(200);
   });

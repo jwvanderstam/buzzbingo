@@ -1,67 +1,61 @@
 import { Hono } from "hono";
-import { type Ctx, clearAdminSession, ipKey, isAdmin, setAdminSession } from "../auth";
-import { Q, type WordRow } from "../db";
-import type { Env } from "../env";
-import { allow, LIMITS } from "../lib/ratelimit";
-import { normKey } from "../lib/normalize";
+import { WORD_STATUSES, type WordStatus } from "../domain/words";
+import { isAdmin, signInAdmin, signOutAdmin } from "../http/auth";
+import { clientKey } from "../http/client-key";
+import type { AppEnv, Ctx } from "../http/context";
+import { firstError, formField, readForm, wordSchema } from "../http/validate";
 import { safeEqual, sha256Hex } from "../lib/tokens";
-import { AdminLoginPage, AdminWordsPage } from "../views/pages";
-import { firstError, formField, readForm, wordSchema } from "./validate";
+import { MIN_ADMIN_TOKEN, RATE_LIMITS } from "../limits";
+import { allow } from "../services/ratelimit";
+import { applyToWords, editWord, listWords, type WordAction } from "../services/words";
+import { AdminLoginPage, AdminWordsPage } from "../views/admin";
 
-export const admin = new Hono<{ Bindings: Env }>();
+/** Managing the shared word pool. */
+export const admin = new Hono<AppEnv>();
 
-const STATUSES = ["pending", "approved", "rejected"] as const;
-type Status = (typeof STATUSES)[number];
-const asStatus = (s: unknown): Status => (STATUSES.includes(s as Status) ? (s as Status) : "pending");
+const MAX_BULK = 500;
+const DONE_VERB: Record<WordAction, string> = { approve: "Approved", reject: "Rejected", delete: "Deleted" };
 
-admin.use("/admin/*", async (c, next) => {
-  c.header("X-Robots-Tag", "noindex");
-  await next();
-});
-admin.use("/admin", async (c, next) => {
-  c.header("X-Robots-Tag", "noindex");
-  await next();
-});
+const isWordAction = (s: unknown): s is WordAction => typeof s === "string" && Object.hasOwn(DONE_VERB, s);
+const asStatus = (s: unknown): WordStatus => WORD_STATUSES.find((status) => status === s) ?? "pending";
 
-async function renderWords(c: Ctx, status: Status, extra: { message?: string; error?: string } = {}, code: 200 | 400 | 409 = 200) {
-  const [words, counts] = await c.env.DB.batch([
-    c.env.DB.prepare(Q.wordsByStatus).bind(status),
-    c.env.DB.prepare(Q.wordCounts),
-  ]);
-  const countMap = Object.fromEntries((counts!.results as { status: string; n: number }[]).map((r) => [r.status, r.n]));
-  return c.html(<AdminWordsPage status={status} words={words!.results as WordRow[]} counts={countMap} weakToken={c.env.ADMIN_TOKEN.length < MIN_ADMIN_TOKEN} {...extra} />, code);
+async function wordsPage(
+  c: Ctx,
+  status: WordStatus,
+  note: { message?: string; error?: string } = {},
+  code: 200 | 400 | 409 = 200,
+) {
+  const { words, counts } = await listWords(c.env.DB, status);
+  const weakToken = c.env.ADMIN_TOKEN.length < MIN_ADMIN_TOKEN;
+  return c.html(<AdminWordsPage status={status} words={words} counts={counts} weakToken={weakToken} {...note} />, code);
 }
 
 /** Fixed texts only: a link must not be able to put its own words on the admin page. */
 function doneMessage(done: string | undefined, n: string | undefined): string | undefined {
   if (done === "saved") return "Saved.";
-  const verb = done === "approve" ? "Approved" : done === "reject" ? "Rejected" : done === "delete" ? "Deleted" : undefined;
-  return verb && /^\d{1,3}$/.test(n ?? "") ? `${verb} ${n} word(s).` : undefined;
+  return isWordAction(done) && /^\d{1,3}$/.test(n ?? "") ? `${DONE_VERB[done]} ${n} word(s).` : undefined;
 }
-
-const MIN_ADMIN_TOKEN = 24;
 
 admin.get("/admin", async (c) => {
   if (!(await isAdmin(c, Date.now()))) return c.html(<AdminLoginPage />);
-  return renderWords(c, asStatus(c.req.query("status")), { message: doneMessage(c.req.query("done"), c.req.query("n")) });
+  return wordsPage(c, asStatus(c.req.query("status")), { message: doneMessage(c.req.query("done"), c.req.query("n")) });
 });
 
 admin.post("/admin/login", async (c) => {
   const now = Date.now();
-  const { limit, windowMs } = LIMITS.adminLogin;
-  if (!(await allow(c.env.DB, `admin:${await ipKey(c)}`, limit, windowMs, now))) {
+  if (!(await allow(c.env.DB, `admin:${await clientKey(c)}`, RATE_LIMITS.adminLogin, now))) {
     return c.html(<AdminLoginPage error="Too many attempts. Try again later." />, 429);
   }
   const token = await formField(c.req, "token");
   // Compare hashes so the comparison is fixed-length.
   const ok = !!c.env.ADMIN_TOKEN && safeEqual(await sha256Hex(token), await sha256Hex(c.env.ADMIN_TOKEN));
   if (!ok) return c.html(<AdminLoginPage error="Wrong token." />, 401);
-  await setAdminSession(c, now);
+  await signInAdmin(c, now);
   return c.redirect("/admin", 303);
 });
 
 admin.post("/admin/logout", async (c) => {
-  await clearAdminSession(c);
+  await signOutAdmin(c);
   return c.redirect("/admin", 303);
 });
 
@@ -71,41 +65,31 @@ admin.use("/admin/words/*", async (c, next) => {
   await next();
 });
 
-admin.post("/admin/words/bulk", async (c) => {
-  const body = await readForm(c.req, { all: true });
-  const status = asStatus(body.status);
-  const action = body.action;
-  const ids = ([] as unknown[])
-    .concat(body.ids ?? [])
-    .map((v) => Number(v))
+/** The ticked checkboxes: one string, a list of strings, or nothing. */
+const selectedIds = (field: unknown): number[] =>
+  [field ?? []]
+    .flat()
+    .map(Number)
     .filter((n) => Number.isInteger(n) && n > 0)
-    .slice(0, 500);
-  if (ids.length === 0) return renderWords(c, status, { error: "Select at least one word." }, 400);
-  const now = Date.now();
-  const db = c.env.DB;
-  let stmts: D1PreparedStatement[];
-  if (action === "approve" || action === "reject") {
-    const to = action === "approve" ? "approved" : "rejected";
-    stmts = ids.map((id) => db.prepare(Q.setWordStatus).bind(id, to, now));
-  } else if (action === "delete") {
-    stmts = ids.map((id) => db.prepare(Q.deleteWord).bind(id));
-  } else {
-    return renderWords(c, status, { error: "Unknown action." }, 400);
-  }
-  await db.batch(stmts);
+    .slice(0, MAX_BULK);
+
+admin.post("/admin/words/bulk", async (c) => {
+  const { status: statusField, action, ids: idsField } = await readForm(c.req, { all: true });
+  const status = asStatus(statusField);
+  const ids = selectedIds(idsField);
+  if (ids.length === 0) return wordsPage(c, status, { error: "Select at least one word." }, 400);
+  if (!isWordAction(action)) return wordsPage(c, status, { error: "Unknown action." }, 400);
+  await applyToWords(c.env.DB, ids, action, Date.now());
   return c.redirect(`/admin?status=${status}&done=${action}&n=${ids.length}`, 303);
 });
 
 admin.post("/admin/words/:id{[0-9]+}", async (c) => {
-  const body = await readForm(c.req);
-  const status = asStatus(body.status);
-  const parsed = wordSchema.safeParse(typeof body.text === "string" ? body.text : "");
-  if (!parsed.success) return renderWords(c, status, { error: firstError(parsed.error) }, 400);
-  try {
-    await c.env.DB.prepare(Q.editWord).bind(Number(c.req.param("id")), parsed.data, normKey(parsed.data)).run();
-  } catch (e) {
-    if (String(e).includes("UNIQUE")) return renderWords(c, status, { error: `"${parsed.data}" already exists.` }, 409);
-    throw e;
+  const { status: statusField, text } = await readForm(c.req);
+  const status = asStatus(statusField);
+  const parsed = wordSchema.safeParse(typeof text === "string" ? text : "");
+  if (!parsed.success) return wordsPage(c, status, { error: firstError(parsed.error) }, 400);
+  if (!(await editWord(c.env.DB, Number(c.req.param("id")), parsed.data))) {
+    return wordsPage(c, status, { error: `"${parsed.data}" already exists.` }, 409);
   }
   return c.redirect(`/admin?status=${status}&done=saved`, 303);
 });

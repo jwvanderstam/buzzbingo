@@ -15,6 +15,7 @@ Workers Free plan.
   [from GitHub Actions](#deploy-from-github-actions-recommended) or [by hand](#deploy-by-hand)
 - [Configuration](#configuration)
 - [GitHub Actions settings](docs/github-actions.md): what each setting does and why
+- [Architecture](docs/architecture.md): where code lives, and where to make a change
 - [Security](SECURITY.md): threat model, controls, limits and accepted risks
 - [Updating](#updating)
 - [Troubleshooting](#troubleshooting)
@@ -172,11 +173,14 @@ GitHub value.
 ```sh
 npm test            # unit + integration tests (runs inside workerd with a real local D1)
 npm run typecheck
+npm run lint        # style and common mistakes (Biome); `npm run format` fixes what it can
 ```
+
+[Architecture](docs/architecture.md) explains how the code is organised.
 
 Covered: seeded card generation, bingo detection on all 12 lines, expiry, join-code rate limiting
 and lockout, authorisation on every mutation, CSRF, and an `EXPLAIN QUERY PLAN` check that every
-query in `src/db.ts` is index-backed. CI runs both commands, an audit of the packages that ship, a
+query in `src/db/queries.ts` is index-backed. CI runs these commands, an audit of the packages that ship, a
 dry-run build and CodeQL on every push to `main` and every pull request.
 
 ## Host screen and results

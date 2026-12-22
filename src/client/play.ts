@@ -1,310 +1,173 @@
-import { completedLines, isMarked, LINES, setCell } from "../lib/bingo";
+// The player's card: tapping, the live leaderboard and feed, and suggesting words.
 
-interface InitState {
-  gid: string;
-  playerId: string;
-  marks: number;
-  endsAt: number;
-  endedAt: number | null;
-  bingoAt: number | null;
-  bingoLine: number | null;
-}
-interface Standing { id: string; nickname: string; markCount: number; bingoAt: number | null }
-interface FeedItem { id: number; nickname: string; type: "mark" | "unmark" | "bingo"; word: string | null; at: number }
-interface StateResponse {
-  version: number;
-  endsAt: number;
-  endedAt: number | null;
-  active: boolean;
-  me: { id: string; removed: boolean; marks: number; markCount: number; bingoAt: number | null };
-  leaderboard: Standing[];
-  feed: FeedItem[];
-}
+import type { ErrorResponse, MarkResponse, PlayState, StateResponse, SuggestResponse } from "../contract";
+import { completedLines, isMarked, LINES, setCell } from "../domain/bingo";
+import type { FeedEntry } from "../domain/feed";
+import type { Standing } from "../domain/rank";
+import { $, el, pageState, prependCapped } from "./lib/dom";
+import { celebrate, toast, vibrate } from "./lib/feedback";
+import { fitCells } from "./lib/fit-cells";
+import { postJson } from "./lib/http";
+import { createPoller } from "./lib/poller";
+import { setUpTabs } from "./lib/tabs";
+import { MINUTE, timeLeft, timeOfDay } from "./lib/time";
 
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const app = $("app");
-const init = JSON.parse(app.dataset.state!) as InitState;
-const base = `/g/${init.gid}`;
+const FEED_MAX = 100;
 
-let marks = init.marks;
-let endsAt = init.endsAt;
-let endedAt = init.endedAt;
-let bingoAt = init.bingoAt;
-let active = endedAt === null && Date.now() < endsAt;
+const init = pageState<PlayState>($("app"));
+const api = `/g/${init.gid}/api`;
+const cells = [...document.querySelectorAll<HTMLButtonElement>(".card .cell")];
+const wordCells = cells.filter((c) => c.dataset.cell !== undefined);
+
+let { marks, endsAt, bingoAt } = init;
+let active = init.endedAt === null && Date.now() < endsAt;
 let version = -1;
 let after = 0;
 let lastChange = Date.now();
-let inFlight = 0;
-let timer: number | undefined;
-
-const allCells = [...document.querySelectorAll<HTMLButtonElement>(".card .cell")];
-const tapCells = allCells.filter((c) => c.dataset.cell !== undefined);
+let tapsInFlight = 0;
 
 // ---------- rendering ----------
 
-const hhmm = (t: number) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-
 function render() {
-  const win = new Set(completedLines(marks).flatMap((l) => LINES[l]!));
-  allCells.forEach((el, i) => el.classList.toggle("win", win.has(i)));
-  for (const el of tapCells) {
-    el.setAttribute("aria-pressed", String(isMarked(marks, Number(el.dataset.cell))));
-    el.disabled = !active;
+  // A gameday that runs out its 24 h doesn't bump the version, so the page ends it locally.
+  if (Date.now() >= endsAt) active = false;
+  const winning = new Set(completedLines(marks).flatMap((line) => LINES[line]!));
+  for (const [i, cell] of cells.entries()) cell.classList.toggle("win", winning.has(i));
+  for (const cell of wordCells) {
+    cell.setAttribute("aria-pressed", String(isMarked(marks, Number(cell.dataset.cell))));
+    cell.disabled = !active;
   }
   const pill = $("bingo-pill");
-  pill.textContent = bingoAt ? `★ BINGO ${hhmm(bingoAt)}` : "No bingo yet";
+  pill.textContent = bingoAt ? `★ BINGO ${timeOfDay(bingoAt)}` : "No bingo yet";
   pill.classList.toggle("pill-win", !!bingoAt);
   $("results-link").hidden = active;
-  renderTimer();
+  $("timer").textContent = active ? timeLeft(endsAt) : "Game over";
 }
 
-function renderTimer() {
-  const left = endsAt - Date.now();
-  if (active && left <= 0) {
-    active = false;
-    render();
-    return;
-  }
-  const t = $("timer");
-  if (!active) {
-    t.textContent = "Game over";
-    return;
-  }
-  const mins = Math.max(1, Math.ceil(left / 60000));
-  t.textContent = mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m left` : `${mins}m left`;
+function standingItem(p: Standing) {
+  const score = p.bingoAt ? `★ ${timeOfDay(p.bingoAt)} · ${p.markCount}` : `${p.markCount} marked`;
+  return el("li", p.id === init.playerId ? "me" : "", el("span", "", p.nickname), el("span", "score", score));
 }
 
-function renderLeaderboard(list: Standing[]) {
-  const ol = $("leaderboard");
-  ol.replaceChildren(
-    ...list.map((p) => {
-      const li = document.createElement("li");
-      if (p.id === init.playerId) li.classList.add("me");
-      const name = document.createElement("span");
-      name.textContent = p.nickname;
-      const score = document.createElement("span");
-      score.className = "score";
-      score.textContent = p.bingoAt ? `★ ${hhmm(p.bingoAt)} · ${p.markCount}` : `${p.markCount} marked`;
-      li.append(name, score);
-      return li;
-    }),
-  );
-}
-
-function feedItem(e: FeedItem) {
-  const li = document.createElement("li");
-  const who = document.createElement("strong");
-  who.textContent = e.nickname;
-  const time = document.createElement("time");
-  time.textContent = hhmm(e.at);
-  if (e.type === "bingo") {
-    li.classList.add("feed-bingo");
-    li.append(who, " got BINGO! ", time);
-  } else {
-    const word = document.createElement("em");
-    word.textContent = e.word ?? "";
-    li.append(who, e.type === "mark" ? " tapped " : " un-tapped ", word, " at ", time);
-  }
-  return li;
-}
-
-function prependFeed(items: FeedItem[]) {
-  const ul = $("feed");
-  ul.prepend(...items.map(feedItem));
-  while (ul.children.length > 100) ul.lastElementChild!.remove();
-}
-
-// ---------- feedback ----------
-
-let toastTimer: number | undefined;
-function toast(msg: string) {
-  const el = $("toast");
-  el.textContent = msg;
-  el.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (el.hidden = true), 3500);
-}
-
-function celebrate() {
-  $("live").textContent = "Bingo!";
-  navigator.vibrate?.([80, 60, 160]);
-  const box = $("celebrate");
-  box.hidden = false;
-  // Gold leaf and dollar-green bills. Lots of them. The most confetti.
-  const colours = ["#f9e27d", "#e2b33c", "#fff4b8", "#b8862b", "#2f7d32"];
-  for (let i = 0; i < 70; i++) {
-    const c = document.createElement("i");
-    c.className = "confetti";
-    c.style.left = `${Math.random() * 100}%`;
-    c.style.background = colours[i % colours.length]!;
-    c.style.animationDelay = `${Math.random() * 0.6}s`;
-    box.append(c);
-  }
-  const close = () => {
-    box.hidden = true;
-    box.querySelectorAll(".confetti").forEach((n) => n.remove());
-  };
-  box.onclick = close;
-  setTimeout(close, 4000);
+function feedItem(e: FeedEntry) {
+  const who = el("strong", "", e.nickname);
+  const time = el("time", "", timeOfDay(e.at));
+  if (e.type === "bingo") return el("li", "feed-bingo", who, " got BINGO! ", time);
+  return el("li", "", who, e.type === "mark" ? " tapped " : " un-tapped ", el("em", "", e.word ?? ""), " at ", time);
 }
 
 // ---------- tapping ----------
 
-async function tap(btn: HTMLButtonElement) {
+async function tap(cell: number) {
   if (!active) return;
-  const cell = Number(btn.dataset.cell);
-  const want = !isMarked(marks, cell);
-  marks = setCell(marks, cell, want); // optimistic
+  const marked = !isMarked(marks, cell);
+  marks = setCell(marks, cell, marked); // optimistic; undone when the server refuses
   render();
-  navigator.vibrate?.(15);
-  inFlight++;
+  vibrate(15);
+  tapsInFlight++;
   try {
-    const res = await fetch(`${base}/api/mark`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ cell, marked: want }),
-    });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      marks = setCell(marks, cell, !want);
-      if (res.status === 409 && body.code === "ended") active = false;
-      if (res.status === 401 || res.status === 403) location.reload();
-      toast(body.error ?? "That didn't work. Try again.");
-      return;
+    const res = await postJson(`${api}/mark`, { cell, marked });
+    if (res.ok) {
+      tapAccepted((await res.json()) as MarkResponse);
+    } else {
+      marks = setCell(marks, cell, !marked);
+      tapRefused(res.status, (await res.json().catch(() => ({}))) as Partial<ErrorResponse>);
     }
-    if (inFlight === 1) marks = body.marks;
-    bingoAt = body.bingoAt;
-    if (body.newBingo) {
-      celebrate();
-      void poll(); // let the leaderboard catch up right away
-    }
-    lastChange = Date.now();
   } catch {
-    marks = setCell(marks, cell, !want);
+    marks = setCell(marks, cell, !marked);
     toast("Network problem. Tap again.");
   } finally {
-    inFlight--;
+    tapsInFlight--;
     render();
   }
 }
 
-for (const el of tapCells) el.addEventListener("click", () => void tap(el));
+function tapAccepted(body: MarkResponse) {
+  if (tapsInFlight === 1) marks = body.marks;
+  bingoAt = body.bingoAt;
+  if (body.newBingo) {
+    celebrate();
+    void poller.poll(); // let the leaderboard catch up right away
+  }
+  lastChange = Date.now();
+}
 
-// ---------- polling (only while visible, backs off when idle) ----------
+function tapRefused(status: number, body: Partial<ErrorResponse>) {
+  if (status === 409 && body.code === "ended") active = false;
+  if (status === 401 || status === 403) location.reload();
+  toast(body.error ?? "That didn't work. Try again.");
+}
+
+// ---------- polling (backs off when nothing happens) ----------
 
 function interval(): number | null {
   if (!active) return null;
   const idle = Date.now() - lastChange;
-  if (idle < 10 * 60_000) return 30_000;
-  if (idle < 60 * 60_000) return 120_000;
-  return 300_000;
+  if (idle < 10 * MINUTE) return 30_000;
+  if (idle < 60 * MINUTE) return 2 * MINUTE;
+  return 5 * MINUTE;
 }
 
-function schedule() {
-  clearTimeout(timer);
-  const ms = interval();
-  if (ms !== null && !document.hidden) timer = setTimeout(() => void poll(), ms);
-}
-
-async function poll() {
-  clearTimeout(timer);
-  if (document.hidden) return;
+async function refresh() {
   try {
-    const res = await fetch(`${base}/api/state?v=${version}&after=${after}`, { cache: "no-store" });
+    const res = await fetch(`${api}/state?v=${version}&after=${after}`, { cache: "no-store" });
     if (res.status === 200) apply((await res.json()) as StateResponse);
     else if (res.status === 401) location.reload();
   } catch {
-    /* offline: try again next tick */
+    /* offline: try again next time */
   }
-  schedule();
 }
 
-function apply(d: StateResponse) {
-  if (d.me.removed) {
+function apply(state: StateResponse) {
+  if (state.me.removed) {
     location.reload();
     return;
   }
-  if (version !== -1 && d.version !== version) lastChange = Date.now();
-  version = d.version;
-  endsAt = d.endsAt;
-  endedAt = d.endedAt;
-  active = d.active;
-  if (inFlight === 0) marks = d.me.marks;
-  bingoAt = d.me.bingoAt;
-  renderLeaderboard(d.leaderboard);
-  if (d.feed.length) {
-    prependFeed(d.feed);
-    after = Math.max(after, ...d.feed.map((e) => e.id));
-  }
+  if (version !== -1 && state.version !== version) lastChange = Date.now();
+  ({ version, endsAt, active } = state);
+  if (tapsInFlight === 0) marks = state.me.marks;
+  bingoAt = state.me.bingoAt;
+  $("leaderboard").replaceChildren(...state.leaderboard.map(standingItem));
+  prependCapped($("feed"), state.feed.map(feedItem), FEED_MAX);
+  after = Math.max(after, ...state.feed.map((e) => e.id));
   render();
 }
 
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) clearTimeout(timer);
-  else void poll();
-});
+const poller = createPoller(refresh, interval);
 
-// ---------- tabs ----------
+// ---------- suggesting a word ----------
 
-const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-for (const tab of tabs) {
-  tab.addEventListener("click", () => {
-    for (const t of tabs) {
-      const on = t === tab;
-      t.setAttribute("aria-selected", String(on));
-      $(t.getAttribute("aria-controls")!).hidden = !on;
-    }
-    if (tab.id === "tab-card") fitAll();
-  });
-}
-
-// ---------- suggest a word ----------
-
-const form = $<HTMLFormElement>("suggest-form");
-form.addEventListener("submit", async (e) => {
-  e.preventDefault();
+async function suggest() {
   const input = $<HTMLInputElement>("suggest-text");
-  const msg = $("suggest-msg");
+  const note = $("suggest-msg");
   try {
-    const res = await fetch(`${base}/api/words`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text: input.value }),
-    });
-    const body = await res.json();
-    msg.textContent = body.message ?? body.error ?? "";
+    const res = await postJson(`${api}/words`, { text: input.value });
+    const body = (await res.json()) as Partial<SuggestResponse & ErrorResponse>;
+    note.textContent = body.message ?? body.error ?? "";
     if (res.ok) input.value = "";
   } catch {
-    msg.textContent = "Network problem. Try again.";
-  }
-});
-
-// ---------- fit long words into their cells ----------
-
-function fitAll() {
-  for (const cell of allCells) {
-    const span = cell.firstElementChild as HTMLElement;
-    span.style.fontSize = "";
-    let size = parseFloat(getComputedStyle(span).fontSize);
-    const maxW = cell.clientWidth - 6;
-    const maxH = cell.clientHeight - 6;
-    while ((span.scrollWidth > maxW || span.scrollHeight > maxH) && size > 9) {
-      size -= 1;
-      span.style.fontSize = `${size}px`;
-    }
-    cell.classList.toggle("tight", span.scrollWidth > maxW);
+    note.textContent = "Network problem. Try again.";
   }
 }
+
+// ---------- start ----------
+
+for (const cell of wordCells) cell.addEventListener("click", () => void tap(Number(cell.dataset.cell)));
+$("suggest-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  void suggest();
+});
+setUpTabs((panelId) => {
+  if (panelId === "panel-card") fitCells(cells);
+});
 
 let resizeTimer: number | undefined;
 addEventListener("resize", () => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(fitAll, 100);
+  resizeTimer = setTimeout(() => fitCells(cells), 100);
 });
 
-// ---------- start ----------
-
 render();
-fitAll();
-setInterval(renderTimer, 30_000);
-void poll();
+fitCells(cells);
+setInterval(render, 30_000);
+void poller.poll();

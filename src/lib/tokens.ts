@@ -37,7 +37,9 @@ export async function sha256Hex(s: string): Promise<string> {
 export async function hmacHex(secret: string, msg: string): Promise<string> {
   // An unset secret must stop the request, never sign with an empty (publicly known) key.
   if (!secret) throw new Error("A required secret (SESSION_SECRET or ADMIN_TOKEN) is not set.");
-  const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, [
+    "sign",
+  ]);
   return hex(await crypto.subtle.sign("HMAC", key, enc.encode(msg)));
 }
 
@@ -57,7 +59,13 @@ export async function signValue(secret: string, payload: string, exp: number, bo
   return `${payload}.${exp}.${await hmacHex(secret, `${payload}.${exp}.${bound}`)}`;
 }
 
-export async function verifySigned(secret: string, value: string | undefined, payload: string, now: number, bound: string): Promise<boolean> {
+export async function verifySigned(
+  secret: string,
+  value: string | undefined,
+  payload: string,
+  now: number,
+  bound: string,
+): Promise<boolean> {
   if (!value) return false;
   const parts = value.split(".");
   if (parts.length !== 3 || parts[0] !== payload) return false;
