@@ -2,12 +2,13 @@ import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { Env } from "./env";
 import { type GamedayRow, type PlayerRow, Q } from "./db";
-import { hmacHex, safeEqual, sha256Hex, signValue, TOKEN_RE, verifySigned } from "./lib/tokens";
+import { clientNetwork } from "./lib/ip";
+import { hmacHex, newToken, safeEqual, sha256Hex, signValue, TOKEN_RE, verifySigned } from "./lib/tokens";
 
 export type Ctx = Context<{ Bindings: Env }>;
 
 const DAY = 24 * 60 * 60;
-export const COOKIE = { player: "p", host: "h", join: "j", admin: "a" } as const;
+export const COOKIE = { player: "p", host: "h", join: "j", admin: "__Host-admin" } as const;
 
 const base = { httpOnly: true, secure: true, sameSite: "Lax" } as const;
 const gamedayPath = (gid: string) => `/g/${gid}`;
@@ -37,27 +38,42 @@ export async function isHostToken(g: GamedayRow, token: string | undefined): Pro
 
 export const isHost = (c: Ctx, g: GamedayRow) => isHostToken(g, getCookie(c, COOKIE.host));
 
-// Short-lived proof that the join code was entered correctly (step 1 -> step 2).
+// Short-lived proof that the join code was entered correctly (step 1 -> step 2). Bound to the
+// code's epoch, so a new code also cuts off people who passed step 1 with the old one.
 const JOIN_TTL_SEC = 10 * 60;
-export async function setJoinOk(c: Ctx, gid: string, now: number) {
-  const v = await signValue(c.env.SESSION_SECRET, `join-${gid}`, now + JOIN_TTL_SEC * 1000);
-  setGamedayCookie(c, COOKIE.join, v, gid, JOIN_TTL_SEC);
+export async function setJoinOk(c: Ctx, g: GamedayRow, now: number) {
+  const v = await signValue(c.env.SESSION_SECRET, `join-${g.id}`, now + JOIN_TTL_SEC * 1000, String(g.code_epoch));
+  setGamedayCookie(c, COOKIE.join, v, g.id, JOIN_TTL_SEC);
 }
-export const hasJoinOk = (c: Ctx, gid: string, now: number) =>
-  verifySigned(c.env.SESSION_SECRET, getCookie(c, COOKIE.join), `join-${gid}`, now);
+export const hasJoinOk = (c: Ctx, g: GamedayRow, now: number) =>
+  verifySigned(c.env.SESSION_SECRET, getCookie(c, COOKIE.join), `join-${g.id}`, now, String(g.code_epoch));
 
-// Admin session: stateless, signed with ADMIN_TOKEN so rotating the secret logs out.
-const ADMIN_TTL_SEC = 30 * DAY;
+// Admin session: a random token, stored only as HMAC(ADMIN_TOKEN, token). Signing out deletes the
+// row, and rotating ADMIN_TOKEN invalidates every session. `__Host-` needs Path=/.
+const ADMIN_TTL_SEC = 12 * 60 * 60;
+const adminCookie = { httpOnly: true, secure: true, sameSite: "Strict", path: "/" } as const;
+const adminKey = (c: Ctx, token: string) => hmacHex(c.env.ADMIN_TOKEN, `admin-session:${token}`);
+
 export async function setAdminSession(c: Ctx, now: number) {
-  const v = await signValue(c.env.ADMIN_TOKEN, "admin", now + ADMIN_TTL_SEC * 1000);
-  setCookie(c, COOKIE.admin, v, { ...base, path: "/admin", maxAge: ADMIN_TTL_SEC });
+  const token = newToken();
+  await c.env.DB.prepare(Q.insertAdminSession).bind(await adminKey(c, token), now + ADMIN_TTL_SEC * 1000).run();
+  setCookie(c, COOKIE.admin, token, { ...adminCookie, maxAge: ADMIN_TTL_SEC });
 }
-export const clearAdminSession = (c: Ctx) => deleteCookie(c, COOKIE.admin, { ...base, path: "/admin" });
-export const isAdmin = (c: Ctx, now: number) =>
-  !!c.env.ADMIN_TOKEN && verifySigned(c.env.ADMIN_TOKEN, getCookie(c, COOKIE.admin), "admin", now);
+export async function clearAdminSession(c: Ctx) {
+  const token = getCookie(c, COOKIE.admin);
+  if (c.env.ADMIN_TOKEN && token && TOKEN_RE.test(token)) {
+    await c.env.DB.prepare(Q.deleteAdminSession).bind(await adminKey(c, token)).run();
+  }
+  deleteCookie(c, COOKIE.admin, adminCookie);
+}
+export async function isAdmin(c: Ctx, now: number): Promise<boolean> {
+  const token = getCookie(c, COOKIE.admin);
+  if (!c.env.ADMIN_TOKEN || !token || !TOKEN_RE.test(token)) return false;
+  return (await c.env.DB.prepare(Q.adminSession).bind(await adminKey(c, token), now).first()) !== null;
+}
 
-/** Rate-limit key part for the client IP: salted hash, never the raw address. */
+/** Rate-limit key part for the client's network: salted hash, never the raw address. */
 export async function ipKey(c: Ctx): Promise<string> {
-  const ip = c.req.header("cf-connecting-ip") ?? "unknown";
+  const ip = clientNetwork(c.req.header("cf-connecting-ip") ?? "unknown");
   return (await hmacHex(c.env.SESSION_SECRET, `ip:${ip}`)).slice(0, 20);
 }

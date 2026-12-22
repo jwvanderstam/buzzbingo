@@ -35,6 +35,8 @@ export async function sha256Hex(s: string): Promise<string> {
 }
 
 export async function hmacHex(secret: string, msg: string): Promise<string> {
+  // An unset secret must stop the request, never sign with an empty (publicly known) key.
+  if (!secret) throw new Error("A required secret (SESSION_SECRET or ADMIN_TOKEN) is not set.");
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return hex(await crypto.subtle.sign("HMAC", key, enc.encode(msg)));
 }
@@ -47,16 +49,19 @@ export function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-/** "<payload>.<exp>.<mac>" signed value; payload must not contain dots. */
-export async function signValue(secret: string, payload: string, exp: number): Promise<string> {
-  return `${payload}.${exp}.${await hmacHex(secret, `${payload}.${exp}`)}`;
+/**
+ * "<payload>.<exp>.<mac>" signed value; payload must not contain dots. `bound` is covered by the
+ * MAC but not included in the value: the signature is only valid while `bound` stays the same.
+ */
+export async function signValue(secret: string, payload: string, exp: number, bound: string): Promise<string> {
+  return `${payload}.${exp}.${await hmacHex(secret, `${payload}.${exp}.${bound}`)}`;
 }
 
-export async function verifySigned(secret: string, value: string | undefined, payload: string, now: number): Promise<boolean> {
+export async function verifySigned(secret: string, value: string | undefined, payload: string, now: number, bound: string): Promise<boolean> {
   if (!value) return false;
   const parts = value.split(".");
   if (parts.length !== 3 || parts[0] !== payload) return false;
   const exp = Number(parts[1]);
   if (!Number.isFinite(exp) || exp <= now) return false;
-  return safeEqual(parts[2]!, await hmacHex(secret, `${payload}.${parts[1]}`));
+  return safeEqual(parts[2]!, await hmacHex(secret, `${payload}.${parts[1]}.${bound}`));
 }

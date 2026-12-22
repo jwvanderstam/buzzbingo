@@ -2,17 +2,18 @@ import { z } from "zod";
 import { WORDS_PER_CARD } from "../lib/card";
 import { NICK_MAX, WORD_MAX, collapse, normKey } from "../lib/normalize";
 
-const noControl = (s: string) => !/\p{Cc}/u.test(s);
+/** No control characters or bidi overrides (they reorder the text around them), and something visible. */
+const cleanText = (s: string) => !/[\p{Cc}\p{Bidi_Control}\p{Zl}\p{Zp}]/u.test(s) && normKey(s) !== "";
 
 export const nicknameSchema = z
   .string()
   .transform(collapse)
-  .pipe(z.string().min(1, "Enter a nickname.").max(NICK_MAX, `Use at most ${NICK_MAX} characters.`).refine(noControl, "Invalid characters."));
+  .pipe(z.string().min(1, "Enter a nickname.").max(NICK_MAX, `Use at most ${NICK_MAX} characters.`).refine(cleanText, "Invalid characters."));
 
 export const wordSchema = z
   .string()
   .transform(collapse)
-  .pipe(z.string().min(1, "Enter a word.").max(WORD_MAX, `Use at most ${WORD_MAX} characters.`).refine(noControl, "Invalid characters."));
+  .pipe(z.string().min(1, "Enter a word.").max(WORD_MAX, `Use at most ${WORD_MAX} characters.`).refine(cleanText, "Invalid characters."));
 
 export const CUSTOM_WORDS_MAX = 200;
 export const CUSTOM_WORDS_INPUT_MAX = 20_000;
@@ -52,9 +53,15 @@ export const markSchema = z.object({ cell: z.number().int().min(0).max(24), mark
 
 export const firstError = (e: z.ZodError) => e.issues[0]?.message ?? "Invalid input.";
 
+type FormReq = { parseBody(options?: { all?: boolean }): Promise<Record<string, unknown>> };
+
+/** The form body, or an empty one when it is malformed (a client error, not a crash). */
+export const readForm = (req: FormReq, options?: { all?: boolean }) =>
+  req.parseBody(options).catch((): Record<string, unknown> => ({}));
+
 /** Read a single string field from a urlencoded/multipart form body. */
-export async function formField(req: { parseBody(): Promise<Record<string, unknown>> }, name: string): Promise<string> {
-  const body = await req.parseBody();
+export async function formField(req: FormReq, name: string): Promise<string> {
+  const body = await readForm(req);
   const v = body[name];
   return typeof v === "string" ? v : "";
 }

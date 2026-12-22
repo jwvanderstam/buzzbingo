@@ -1,0 +1,14 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    # Wait before taking a new release: most malicious ones are found within days.
+    # Security updates ignore the cooldown.
+    cooldown: { default-days: 7 }
+    groups:
+      dev-tools: { dependency-type: development }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
