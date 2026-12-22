@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { currentPlayer, type Ctx, isHost } from "../auth";
-import { getGameday, Q } from "../db";
+import { CODE_LOCK_TOTAL, getGameday, Q } from "../db";
 import type { Env } from "../env";
 import { boardState, GameError, setMark } from "../game";
 import { isActive } from "../lib/clock";
@@ -12,31 +12,33 @@ import { isValidCell } from "../lib/bingo";
 export const api = new Hono<{ Bindings: Env }>();
 
 const G = "/g/:gid{[A-Za-z0-9_-]{16}}/api";
-const STATUS: Record<GameError["code"], 400 | 403 | 409> = {
+const STATUS: Record<GameError["code"], 400 | 403 | 409 | 429> = {
   too_few_words: 400,
   ended: 409,
   removed: 403,
   nickname_taken: 409,
   conflict: 409,
+  full: 409,
+  tap_limit: 429,
 };
 const fail = (c: Ctx, e: unknown) => {
   if (e instanceof GameError) return c.json({ error: e.message, code: e.code }, STATUS[e.code]);
   throw e;
 };
 
-/** Poll. If the client's version is current: 304 after one single-row read. */
+/** Poll. If the client's version is current: 304 after two single-row reads (player, version). */
 api.get(`${G}/state`, async (c) => {
   const gid = c.req.param("gid")!;
   const g = await c.env.DB.prepare(Q.gamedayVersion)
     .bind(gid)
     .first<{ version: number; ends_at: number; ended_at: number | null }>();
   if (!g) return c.json({ error: "Gameday not found." }, 404);
-  if (c.req.query("v") === String(g.version)) return c.body(null, 304);
-
   const me = await currentPlayer(c, gid);
   if (!me) return c.json({ error: "Not a player in this gameday." }, 401);
+  if (c.req.query("v") === String(g.version)) return c.body(null, 304);
   const after = Math.max(0, Number.parseInt(c.req.query("after") ?? "0", 10) || 0);
-  const board = await boardState(c.env.DB, gid, after);
+  // Someone the host removed learns only that; the game itself is no longer theirs to follow.
+  const board = me.removed_at === null ? await boardState(c.env.DB, gid, after) : { leaderboard: [], feed: [] };
   return c.json({
     version: g.version,
     endsAt: g.ends_at,
@@ -62,7 +64,7 @@ api.get(`${G}/host`, async (c) => {
   const g = await getGameday(c.env.DB, c.req.param("gid")!);
   if (!g) return c.json({ error: "Gameday not found." }, 404);
   if (!(await isHost(c, g))) return c.json({ error: "Host only." }, 403);
-  const locked = g.failed_code_attempts >= LIMITS.codeLockTotal;
+  const locked = g.failed_code_attempts >= CODE_LOCK_TOTAL;
   const version = `${g.version}${locked ? "L" : ""}`;
   if (c.req.query("v") === version) return c.body(null, 304);
   const after = Math.max(0, Number.parseInt(c.req.query("after") ?? "0", 10) || 0);
@@ -82,6 +84,9 @@ api.post(`${G}/mark`, async (c) => {
   const gid = c.req.param("gid")!;
   const me = await currentPlayer(c, gid);
   if (!me) return c.json({ error: "Not a player in this gameday." }, 401);
+  if (c.env.RL_PLAYER && !(await c.env.RL_PLAYER.limit({ key: me.id })).success) {
+    return c.json({ error: "Slow down a little and tap again." }, 429);
+  }
   const parsed = markSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success || !isValidCell(parsed.data.cell)) return c.json({ error: "Invalid cell." }, 400);
   try {
@@ -116,7 +121,9 @@ api.post(`${G}/words`, async (c) => {
     return c.json({ error: "You've suggested a lot of words. Try again in a few minutes." }, 429);
   }
   const res = await c.env.DB.prepare(Q.insertPendingWord).bind(parsed.data, normKey(parsed.data), me.nickname, now).run();
-  return res.meta.changes === 1
-    ? c.json({ status: "pending", message: `Thanks! "${parsed.data}" is waiting for review.` }, 201)
-    : c.json({ status: "exists", message: `"${parsed.data}" is already known.` });
+  if (res.meta.changes === 1) return c.json({ status: "pending", message: `Thanks! "${parsed.data}" is waiting for review.` }, 201);
+  if (await c.env.DB.prepare(Q.wordExists).bind(normKey(parsed.data)).first()) {
+    return c.json({ status: "exists", message: `"${parsed.data}" is already known.` });
+  }
+  return c.json({ error: "The review list is full right now. Try again another day." }, 503);
 });

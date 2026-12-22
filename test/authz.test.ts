@@ -78,7 +78,7 @@ describe("authorisation", () => {
     expect(await (await s.req("/admin")).text()).toContain("Word pool");
     // a forged admin cookie is rejected
     const f = new Browser();
-    const res = await f.req("/admin/words/bulk", { form: { action: "approve", ids: ["1"] }, headers: { cookie: `a=admin.${Date.now() + 1e9}.${"0".repeat(64)}` } });
+    const res = await f.req("/admin/words/bulk", { form: { action: "approve", ids: ["1"] }, headers: { cookie: `__Host-admin=${"A".repeat(22)}` } });
     expect(res.status).toBe(403);
   });
 

@@ -5,12 +5,12 @@ import {
   type Ctx, clearGamedayCookie, COOKIE, currentPlayer, hasJoinOk, ipKey, isHost, isHostToken, playerByToken,
   setGamedayCookie, setJoinOk,
 } from "../auth";
-import { getGameday, type GamedayRow, Q } from "../db";
+import { CODE_LOCK_TOTAL, getGameday, type GamedayRow, Q } from "../db";
 import type { Env } from "../env";
-import { createGameday, endGameday, gamedayResults, GameError, joinGameday, regenerateCode, removePlayer } from "../game";
+import { checkJoinCode, createGameday, endGameday, gamedayResults, GameError, joinGameday, regenerateCode, removePlayer } from "../game";
 import { isActive } from "../lib/clock";
-import { allow, LIMITS, recentCount, recordStmt } from "../lib/ratelimit";
-import { ID_RE, safeEqual } from "../lib/tokens";
+import { allow, LIMITS } from "../lib/ratelimit";
+import { ID_RE } from "../lib/tokens";
 import { Message } from "../views/layout";
 import {
   CodePage, HostPage, HostScreenPage, LandingPage, NicknamePage, PlayPage, RemovedPage, ResultsPage, ResumePage, WelcomePage,
@@ -78,8 +78,8 @@ pub.get(G, async (c) => {
     );
   }
   if (!isActive(g, now)) return ended(c);
-  if ((await isHost(c, g)) || (await hasJoinOk(c, g.id, now))) return c.html(<NicknamePage gid={g.id} />);
-  if (g.failed_code_attempts >= LIMITS.codeLockTotal) return locked(c);
+  if ((await isHost(c, g)) || (await hasJoinOk(c, g, now))) return c.html(<NicknamePage gid={g.id} />);
+  if (g.failed_code_attempts >= CODE_LOCK_TOTAL) return locked(c);
   return c.html(<CodePage gid={g.id} />);
 });
 
@@ -88,21 +88,23 @@ pub.post(`${G}/code`, async (c) => {
   if (!g) return notFound(c);
   const now = Date.now();
   if (!isActive(g, now)) return ended(c);
-  if (g.failed_code_attempts >= LIMITS.codeLockTotal) return locked(c);
+  if (g.failed_code_attempts >= CODE_LOCK_TOTAL) return locked(c);
 
   const key = `code:${g.id}:${await ipKey(c)}`;
   const { limit, windowMs } = LIMITS.wrongCode;
-  if ((await recentCount(c.env.DB, key, windowMs, limit, now)) >= limit) {
-    return c.html(<CodePage gid={g.id} error="Too many wrong codes. Wait 10 minutes and try again." />, 429);
-  }
   const parsed = codeSchema.safeParse(await formField(c.req, "code"));
   if (!parsed.success) return c.html(<CodePage gid={g.id} error={firstError(parsed.error)} />, 400);
-  if (!safeEqual(parsed.data, g.join_code)) {
-    await c.env.DB.batch([recordStmt(c.env.DB, key, now), c.env.DB.prepare(Q.failedCode).bind(g.id)]);
-    return c.html(<CodePage gid={g.id} error="That code is not right." />, 400);
+  switch (await checkJoinCode(c.env.DB, g.id, parsed.data, key, limit, windowMs, now)) {
+    case "locked":
+      return locked(c);
+    case "limited":
+      return c.html(<CodePage gid={g.id} error="Too many wrong codes. Wait 10 minutes and try again." />, 429);
+    case "wrong":
+      return c.html(<CodePage gid={g.id} error="That code is not right." />, 400);
+    case "ok":
+      await setJoinOk(c, g, now);
+      return c.redirect(`/g/${g.id}`, 303);
   }
-  await setJoinOk(c, g.id, now);
-  return c.redirect(`/g/${g.id}`, 303);
 });
 
 pub.post(`${G}/join`, async (c) => {
@@ -112,7 +114,7 @@ pub.post(`${G}/join`, async (c) => {
   if (!isActive(g, now)) return ended(c);
   const existing = await currentPlayer(c, g.id);
   if (existing && existing.removed_at === null) return c.redirect(`/g/${g.id}`, 303);
-  if (!(await isHost(c, g)) && !(await hasJoinOk(c, g.id, now))) return c.redirect(`/g/${g.id}`, 303);
+  if (!(await isHost(c, g)) && !(await hasJoinOk(c, g, now))) return c.redirect(`/g/${g.id}`, 303);
 
   const raw = await formField(c.req, "nickname");
   const parsed = nicknameSchema.safeParse(raw);
@@ -123,7 +125,7 @@ pub.post(`${G}/join`, async (c) => {
     clearGamedayCookie(c, COOKIE.join, g.id);
     return c.redirect(`/g/${g.id}/welcome`, 303);
   } catch (e) {
-    if (e instanceof GameError && e.code === "nickname_taken") {
+    if (e instanceof GameError && (e.code === "nickname_taken" || e.code === "full")) {
       return c.html(<NicknamePage gid={g.id} value={raw} error={e.message} />, 409);
     }
     if (e instanceof GameError && e.code === "ended") return ended(c);
@@ -196,7 +198,7 @@ pub.get(`${G}/host`, async (c) => {
       hostResumeUrl={`${shareUrl}/resume#h.${getCookie(c, COOKIE.host)}`}
       active={isActive(g, Date.now())}
       endsAt={g.ends_at}
-      locked={g.failed_code_attempts >= LIMITS.codeLockTotal}
+      locked={g.failed_code_attempts >= CODE_LOCK_TOTAL}
       players={results.map((p) => ({ id: p.id, nickname: p.nickname, removed: p.removed_at !== null }))}
     />,
   );
@@ -215,7 +217,8 @@ pub.get(`${G}/results`, async (c) => {
   const g = await load(c);
   if (!g) return notFound(c);
   const host = await isHost(c, g);
-  if (!host && !(await currentPlayer(c, g.id))) {
+  const player = host ? null : await currentPlayer(c, g.id);
+  if (!host && (!player || player.removed_at !== null)) {
     return c.html(<Message title="Players only" text="Results are visible to the host and the players of this gameday." />, 403);
   }
   const now = Date.now();
