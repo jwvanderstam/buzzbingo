@@ -20,7 +20,8 @@ Whoever starts it is the host, and it stays open for 24 hours unless the host en
 <img src="images/start.jpg" alt="Home page with the Start a gameday button" width="380">
 
 Cards are filled from the shared word pool. To use your own words instead, open **Use your own words**
-and enter 24 to 200 words or phrases, one per line. They apply to this gameday only and are not reviewed.
+and enter 24 to 200 different words or phrases, one per line, each at most 40 characters. Duplicates count
+once, also when only capitals or spacing differ. They apply to this gameday only and are not reviewed.
 
 ## Invite players
 
@@ -71,8 +72,8 @@ From the host page you can:
 
 | Action | What it does |
 | --- | --- |
-| **Open the projector screen** | A big-screen view with QR code, code, leaderboard and the latest words. Use **Hide code** when a call is being recorded. |
-| **New join code** | Replaces the code. This also unlocks joining after too many wrong codes. |
+| **Open the projector screen** | A big-screen view with QR code, code, leaderboard and the latest words. If a call is being recorded, press **Hide code** before you share your screen, and again after every reload: the code is visible each time the page loads. |
+| **New join code** | Replaces the code. This also unlocks a gameday that was locked after too many wrong codes. It doesn't shorten the wait for a player who is told to try again in 10 minutes. |
 | **Remove** (next to a player) | Takes a player out of the game. They can rejoin with the code under a new nickname. |
 | **End game now** | Ends the game for everyone. This can't be undone. |
 | **Host recovery link** | Gets you back to the host page if your browser forgets you. Keep it private: it gives full host control. |

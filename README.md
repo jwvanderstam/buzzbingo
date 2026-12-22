@@ -100,9 +100,10 @@ own copy:
 **Check that it works:** the **Deploy to Cloudflare** job is green and shows the address,
 `https://buzzbingo.<your-subdomain>.workers.dev`. Start a gameday there and sign in at `/admin`.
 
-The deploy job creates the `buzzbingo` D1 database (in Western Europe) if it does not exist, applies
-migrations, seeds the word pool only while it is empty (so deleted words stay deleted), uploads whichever
-of the two Worker secrets are set in GitHub, and deploys. Without the Cloudflare secrets the deploy is
+The deploy job creates the `buzzbingo` D1 database if it does not exist, applies migrations, seeds the word
+pool only while it is completely empty (so deleted words stay deleted, unless an admin deletes every word),
+uploads whichever of the two Worker secrets are set in GitHub, and deploys. The database is created with
+Western Europe as its location. That is a placement hint, not a data-residency guarantee. Without the Cloudflare secrets the deploy is
 skipped and CI stays green.
 
 ### Deploy by hand
@@ -133,7 +134,7 @@ a gameday there and sign in at `/admin`.
 | Name | Where | Purpose |
 | --- | --- | --- |
 | `ADMIN_TOKEN` | `.dev.vars` locally, Worker secret in production | Signs you in at `/admin`. Changing it signs out every admin. |
-| `SESSION_SECRET` | `.dev.vars` locally, Worker secret in production | Signs half-finished joins and hashes IP addresses. Changing it only interrupts people who are between code and nickname; players and hosts are unaffected. |
+| `SESSION_SECRET` | `.dev.vars` locally, Worker secret in production | Signs half-finished joins and hashes IP addresses. Changing it only interrupts people who are between code and nickname; players and hosts stay signed in. It also resets the rate-limit counters that are kept per IP address. |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | GitHub Actions secrets | Let the deploy job publish to your account. The app itself never sees them. |
 
 Everything else (database binding, daily purge of gamedays older than 30 days) is in `wrangler.jsonc`.
@@ -153,7 +154,7 @@ GitHub value.
 | Problem | Cause and fix |
 | --- | --- |
 | `no such table` locally | The local database is missing. Run `npm run db:migrate:local` and `npm run db:seed:local`. |
-| "The word pool needs at least 24 approved words" | The pool isn't seeded or too many words were removed. Run the seed command, or approve words at `/admin`. |
+| "The word pool needs at least 24 approved words" | On a fresh database, run the seed command. On an existing pool, approve more words at `/admin`: seeding again brings back deleted words and leaves rejected ones rejected. |
 | `/admin` says "Wrong token" | The value differs from `ADMIN_TOKEN`. Locally, check `.dev.vars` and restart `npm run dev`. |
 | "Too many attempts" at `/admin` | Too many sign-in attempts from your IP address. Wait a while and try again. |
 | The deploy job is green but nothing is deployed | `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID` is missing; the job log says so. |
